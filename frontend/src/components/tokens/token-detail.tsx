@@ -18,7 +18,7 @@ import { WatchButton } from "@/components/market/watch-button";
 import { useModal } from "@/contexts/modal-context";
 import { useWallet } from "@/contexts/wallet-context";
 import { CHART_RANGES } from "@/lib/tokens/config";
-import { circulatingSupply, simulatedAllocations, simulatedHolders, simulatedSeries, simulatedTrades, seriesChange } from "@/lib/tokens/demo-data";
+import { circulatingSupply, simulatedAllocations, simulatedHolders, simulatedSeries, simulatedTrades, seriesChange, sparkValues } from "@/lib/tokens/demo-data";
 import {
   compactNumber,
   explorerTokenUrl,
@@ -59,6 +59,23 @@ function relatedTokens(token: TokenWithMarket, limit = 4): TokenWithMarket[] {
 function Change({ value, digits }: { value?: number; digits?: number }) {
   const v = num(value);
   return <span className={v >= 0 ? "is-up" : "is-down"}>{pct(v, digits)}</span>;
+}
+
+function SimilarTokenSparkline({ token }: { token: TokenWithMarket }) {
+  const values = sparkValues(token);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const points = values
+    .map((value, index) => `${(index / Math.max(1, values.length - 1)) * 100},${36 - ((value - min) / span) * 30}`)
+    .join(" ");
+  const trendClass = num(token.market.priceChange24h) >= 0 ? "is-up" : "is-down";
+
+  return (
+    <svg className={`td-similar-sparkline ${trendClass}`} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
 }
 
 
@@ -174,9 +191,6 @@ export function InstantSwapWidget({ token }: { token: TokenWithMarket }) {
         {isConnected ? `Swap ${token.symbol}` : "Connect wallet to swap"}
       </button>
 
-      <p className="text-[11px] leading-relaxed text-muted-foreground pt-1 border-t border-border/40">
-        Demo swap execution operates as a client-side simulation. Review contract address before approving.
-      </p>
     </div>
   );
 }
@@ -232,6 +246,11 @@ export function TokenDetailHeader({ token, activeTab }: { token: TokenWithMarket
                 <Link to={`/projects/${project.id}`} className="mx-prov mx-prov--catalog hover:text-foreground">
                   Project: {project.name}
                 </Link>
+              )}
+              {project?.websiteUrl && (
+                <a href={project.websiteUrl} target="_blank" rel="noreferrer" className="mx-prov mx-prov--catalog hover:text-foreground">
+                  Project website <ExternalLink aria-hidden="true" className="inline h-3 w-3" />
+                </a>
               )}
               {isCreator && (
                 <Link to="/tokens/my" className="mx-prov mx-prov--session hover:text-foreground">
@@ -314,7 +333,6 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
 
   const relations: Relation[] = useMemo(() => tokenRelations(token), [token]);
   const relationRows: RelationRow[] = relations.map((r) => ({ ...r, kind: KIND_LABEL[r.kind] }));
-  const project = getProject(token);
   const related = useMemo(() => relatedTokens(token), [token]);
   const isCreator = isConnected && sameAddress(token.creatorAddress, address);
 
@@ -355,10 +373,8 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
 
   return (
     <div className="tk-page">
-      <TokenDetailHeader token={token} activeTab="overview" />
-
       <div className="td-layout">
-        <div className="td-main">
+        <div className="td-top-layout">
           <section className="td-chart" aria-label={`${token.symbol} price chart`}>
             <div className="td-chart__top">
               <dl className="td-chart__stats">
@@ -383,11 +399,15 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
             />
             {token.market?.isLive ? (
               <p className="tk-note">Live price feed anchored to CoinMarketCap. Trajectory rendered for historical context.</p>
-            ) : (
-              <p className="tk-note">Illustrative price path generated from the catalog price and 24h change. It is not historical market data.</p>
-            )}
+            ) : null}
           </section>
 
+          <aside className="td-swap-aside" aria-label="Swap">
+            <InstantSwapWidget token={token} />
+          </aside>
+        </div>
+
+        <div className="td-main">
           <dl className="td-stats" aria-label="Market statistics">
             <div><dt>Market cap</dt><dd>{usdCompact(cap)}<small>{token.market?.isLive && rank > 0 ? `Rank #${rank} Global Market Cap` : `Rank ${rank || 1} of ${TOKEN_CATALOG.length}`}</small></dd></div>
             <div><dt>Fully diluted</dt><dd>{totalSupply ? usdCompact(fdv) : "—"}<small>Price × total supply</small></dd></div>
@@ -408,18 +428,20 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
                 { id: "trades", label: "Recent trades" },
               ]}
             />
-            <div className="td-panel" role="tabpanel" id={`detail-panel-${tab}`} aria-labelledby={`detail-tab-${tab}`}>
+            <div className={`td-panel${tab === "overview" ? " td-panel--overview" : ""}`} role="tabpanel" id={`detail-panel-${tab}`} aria-labelledby={`detail-tab-${tab}`}>
               {tab === "overview" && (
                 <>
-                  <h2>About {token.name}</h2>
-                  <p className="td-prose">{token.description ?? "No description has been recorded for this token."}</p>
-                  {token.features && token.features.length > 0 && (
-                    <ul className="td-features" aria-label="Features">
-                      {token.features.map((f) => <li key={f}>{f}</li>)}
-                    </ul>
-                  )}
-                  <div className="td-twocol">
-                    <section aria-labelledby="td-token-h">
+                  <section className="td-overview-intro" aria-labelledby="td-overview-title">
+                    <h2 id="td-overview-title">About {token.name}</h2>
+                    <p className="td-prose">{token.description ?? "No description has been recorded for this token."}</p>
+                    {token.features && token.features.length > 0 && (
+                      <ul className="td-features" aria-label="Features">
+                        {token.features.map((f) => <li key={f}>{f}</li>)}
+                      </ul>
+                    )}
+                  </section>
+                  <div className="td-twocol td-overview-grid">
+                    <section className="td-overview-card" aria-labelledby="td-token-h">
                       <h3 id="td-token-h">Token</h3>
                       <DefinitionList
                         items={[
@@ -432,7 +454,7 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
                         ]}
                       />
                     </section>
-                    <section aria-labelledby="td-record-h">
+                    <section className="td-overview-card" aria-labelledby="td-record-h">
                       <h3 id="td-record-h">Catalog record</h3>
                       <DefinitionList
                         items={[
@@ -562,57 +584,59 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
                   )}
                 </>
               )}
+
             </div>
           </section>
         </div>
 
-        <aside className="td-aside" aria-label="Related">
-          <InstantSwapWidget token={token} />
+        <section className="td-relationships td-relationships--aside td-relationships--below" aria-label={`${token.symbol} ecosystem relationships`}>
+          {relationRows.length > 0 ? (
+            <EcosystemRelationships rows={relationRows} heading={`${token.symbol} on HorizonX`} />
+          ) : (
+            <>
+              <h2>{token.symbol} on HorizonX</h2>
+              <p className="tk-note">No presale, airdrop, staking pool or project is linked to this token yet.</p>
+            </>
+          )}
+        </section>
 
-          <div>
-            {relationRows.length > 0 ? (
-              <EcosystemRelationships rows={relationRows} heading={`${token.symbol} on HorizonX`} />
-            ) : (
-              <>
-                <h3>{token.symbol} on HorizonX</h3>
-                <p className="tk-note">No presale, airdrop, staking pool or project is linked to this token yet.</p>
-              </>
-            )}
-            {isCreator && (
-              <p className="td-owner">
-                You created this token. <Link to="/tokens/my">Manage it</Link>, or set up a <Link to="/launchpad/presales/create">presale</Link>, <Link to="/airdrops/campaigns/create">airdrop</Link> or <Link to="/staking/pools/create">staking pool</Link>.
-              </p>
-            )}
-            {project?.websiteUrl && (
-              <p className="td-owner">
-                <a href={project.websiteUrl} target="_blank" rel="noreferrer">Project website</a>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <h3>Similar tokens</h3>
-            <ul className="td-similar">
-              {related.map((t) => (
-                <li key={t.id}>
-                  <Link to={`/tokens/${t.id}`} className="mx-identity">
-                    <AssetMark symbol={t.symbol} logoUrl={t.logoUrl} size="sm" />
-                    <span className="mx-identity__text"><b>{t.symbol}</b><small>{t.category ?? t.network}</small></span>
-                  </Link>
-                  <span className="tk-list__fig">
-                    <b>{usdPrice(t.market.price)}</b>
-                    <small><Change value={t.market.priceChange24h} /></small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="td-subnav">
-              <Link to="/tokens/explore" className="mx-link">Explore all tokens</Link>
-              <Link to="/tokens/watchlist" className="mx-link">Your watchlist</Link>
-            </div>
-          </div>
-        </aside>
+        {isCreator && (
+          <p className="td-owner">
+            You created this token. <Link to="/tokens/my">Manage it</Link>, or set up a <Link to="/launchpad/presales/create">presale</Link>, <Link to="/airdrops/campaigns/create">airdrop</Link> or <Link to="/staking/pools/create">staking pool</Link>.
+          </p>
+        )}
       </div>
+
+      <section className="td-similar-section" aria-labelledby="td-similar-heading">
+        <div className="td-similar-header">
+          <h2 id="td-similar-heading">Similar tokens</h2>
+          <nav className="td-subnav" aria-label="Token shortcuts">
+            <Link to="/tokens/explore" className="mx-link">Explore all tokens</Link>
+            <Link to="/tokens/watchlist" className="mx-link">Your watchlist</Link>
+          </nav>
+        </div>
+        <div className="td-similar-marquee" aria-label="Similar tokens">
+          <div className="td-similar-track">
+            {[0, 1].map((copy) => (
+              <ul className="td-similar" key={copy} aria-hidden={copy === 1 ? "true" : undefined}>
+                {related.map((t) => (
+                  <li key={`${t.id}-${copy}`}>
+                    <Link to={`/tokens/${t.id}`} className="mx-identity" tabIndex={copy === 1 ? -1 : undefined}>
+                      <AssetMark symbol={t.symbol} logoUrl={t.logoUrl} size="sm" />
+                      <span className="mx-identity__text"><b>{t.symbol}</b><small>{t.category ?? t.network}</small></span>
+                    </Link>
+                    <SimilarTokenSparkline token={t} />
+                    <span className="tk-list__fig">
+                      <b>{usdPrice(t.market.price)}</b>
+                      <small><Change value={t.market.priceChange24h} /></small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -155,9 +155,9 @@
 .td-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 2rem 0 0; border-top: 1px solid var(--border); }
 .td-stats > div { padding: 1rem 1.25rem 1rem 0; border-bottom: 1px solid var(--border); }
 .td-stats > div + div { padding-left: 1.25rem; }
-.td-stats dt { color: var(--muted-foreground); font-size: 0.8125rem; }
-.td-stats dd { margin: 0.25rem 0 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
-.td-stats dd small { display: block; margin-top: 0.15rem; color: var(--muted-foreground); font-size: 0.75rem; font-weight: 400; letter-spacing: 0; }
+.td-stats dt { color: var(--muted-foreground); font-size: 0.9rem; }
+.td-stats dd { margin: 0.4rem 0 0; font-size: clamp(1.45rem, 1.8vw, 1.8rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.td-stats dd small { display: block; margin-top: 0.45rem; color: var(--muted-foreground); font-size: 0.82rem; line-height: 1.4; font-weight: 400; letter-spacing: 0; }
 @media (max-width: 760px) {
   .td-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .td-stats > div, .td-stats > div + div { padding: 0.9rem 0.75rem 0.9rem 0; }
@@ -166,6 +166,30 @@
 
 .td-tabs { margin-top: 3rem; }
 .td-panel { padding-top: 1.75rem; }
+.td-relationships { width: 100%; min-width: 0; margin-top: 2rem; }
+.td-relationships .mx-eco { width: 100%; }
+.td-relationships--aside {
+  min-width: 0;
+  margin-top: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+}
+.td-relationships--aside > h2,
+.td-relationships--aside .mx-eco__h {
+  margin: 0 0 .75rem;
+  padding-bottom: .7rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: .66rem;
+  font-weight: 650;
+  letter-spacing: .015em;
+  text-transform: uppercase;
+}
+.td-relationships--aside .mx-eco { min-width: 0; }
+.td-relationships--aside .mx-eco li { min-width: 0; }
+.td-relationships--aside .tk-note { margin: 0; font-size: .78rem; line-height: 1.5; }
 .td-panel > h2 { margin: 0 0 0.75rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
 .td-panel > h2 + .tk-note { margin-top: 0; }
 .td-prose { max-width: 42rem; margin: 0; color: var(--foreground); font-size: 1.0625rem; line-height: 1.65; }
@@ -174,7 +198,19 @@
 .td-features li::before { content: "—"; margin-right: 0.5rem; opacity: 0.5; }
 .td-twocol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 3rem; margin-top: 2rem; }
 .td-twocol h3 { margin: 0 0 0.25rem; padding-bottom: 0.6rem; font-size: 1rem; font-weight: 600; border-bottom: 1px solid var(--border); }
-@media (max-width: 760px) { .td-twocol { grid-template-columns: 1fr; gap: 2rem; } }
+.td-panel--overview { padding-top: 1.5rem; }
+.td-overview-intro { padding: 0 0 1.5rem; border-bottom: 1px solid var(--border); }
+.td-overview-intro > h2 { margin: 0 0 0.75rem; font-size: clamp(1.3rem, 1.5vw, 1.6rem); line-height: 1.25; font-weight: 700; letter-spacing: -0.025em; }
+.td-overview-intro .td-prose { max-width: 58rem; font-size: 1.05rem; line-height: 1.65; }
+.td-overview-intro .td-features { margin-top: 1rem; }
+.td-overview-grid { gap: 1.25rem; margin-top: 1.5rem; align-items: stretch; }
+.td-overview-card { min-width: 0; padding: 1.2rem 1.25rem 1rem; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 55%, transparent); }
+.td-overview-card h3 { margin: 0 0 0.45rem; padding-bottom: 0.8rem; font-size: 0.95rem; font-weight: 650; letter-spacing: -0.01em; border-bottom: 1px solid var(--border); }
+.td-overview-card .mx-deflist__row { gap: 1.25rem; padding: 0.82rem 0; }
+.td-overview-card .mx-deflist dt { font-size: 0.9rem; }
+.td-overview-card .mx-deflist dd { font-size: 1.02rem; font-weight: 650; line-height: 1.45; }
+.td-overview-card .mx-deflist dd small { margin-top: 0.25rem; font-size: 0.78rem; line-height: 1.4; }
+@media (max-width: 760px) { .td-twocol { grid-template-columns: 1fr; gap: 1.1rem; } .td-overview-card { padding: 1rem; } }
 .td-addr { display: inline-flex; align-items: center; gap: 0.25rem; justify-content: flex-end; }
 .td-addr .mx-mono { overflow-wrap: anywhere; }
 .td-tier-bar { display: block; height: 0.4rem; margin-top: 0.4rem; background: var(--secondary); border-radius: 1px; overflow: hidden; }
@@ -450,4 +486,939 @@
 }
 .tk-grid--single .tk-main {
   width: 100%;
+}
+
+
+/* Individual token detail refinements */
+.td-similar-section {
+  width: 100%;
+  min-width: 0;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+.td-similar-section > h2 {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.td-similar-section .td-similar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: clamp(1rem, 2.5vw, 2.5rem);
+}
+@media (max-width: 900px) {
+  .td-similar-section .td-similar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .td-similar-section .td-similar { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* Token detail: keep the chart and swap card side-by-side, then use the full
+   content width for market statistics and every information table. */
+@media (min-width: 1001px) {
+  /* Give the market-statistics panel the same visual height as the
+     asset-profile card in the right-hand column. */
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-stats {
+    min-height: 19.875rem;
+    align-content: stretch;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-stats > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-main {
+    display: contents;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-chart {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-aside {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-stats,
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-tabs {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+}
+.td-stats,
+.td-tabs,
+.td-panel,
+.td-panel .mx-table,
+.td-panel [data-table-scroll] {
+  width: 100%;
+  max-width: none;
+}
+@media (max-width: 1000px) {
+  .td-layout:not(.td-layout--horizonx) > .td-main {
+    display: block;
+  }
+}
+
+/* Reduce excess trailing space before the global footer on token detail pages. */
+.tk-page--detail-workspace { padding-bottom: 1.5rem !important; }
+
+
+/* Keep the token detail workspace and its two-column layout inside the
+   available page width. Prevent the right sidebar from being pushed offscreen. */
+.tk-page:has(> .td-layout) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-inline: 0;
+  padding-inline: clamp(1rem, 2.25vw, 2.5rem);
+}
+.tk-page:has(> .td-layout) > .td-layout {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
+  column-gap: clamp(1.25rem, 2.5vw, 2.5rem);
+}
+.tk-page:has(> .td-layout) .td-main,
+.tk-page:has(> .td-layout) .td-aside {
+  min-width: 0;
+  max-width: 100%;
+}
+.tk-page:has(> .td-layout) .td-aside {
+  width: 100%;
+}
+@media (max-width: 1100px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Token detail desktop composition:
+   chart + swap on row 1, statistics + asset profile on row 2,
+   HorizonX relationships below the profile, then the information tabs. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    grid-auto-flow: row;
+    align-items: start;
+    column-gap: clamp(1.5rem, 2.4vw, 2.75rem);
+    row-gap: 1.25rem;
+  }
+
+  /* Flatten the two wrappers so their actual sections can share grid rows. */
+  .tk-page:has(> .td-layout) > .td-layout > .td-main,
+  .tk-page:has(> .td-layout) > .td-layout > .td-aside {
+    display: contents;
+  }
+
+  .tk-page:has(> .td-layout) .td-chart {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    align-self: start;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > :nth-child(1) {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    align-self: start;
+  }
+
+  .tk-page:has(> .td-layout) .td-stats {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    min-height: 0;
+    height: auto;
+    align-content: start;
+    margin-top: 0.25rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-stats > div {
+    display: block;
+    min-width: 0;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    align-self: start;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+    align-self: start;
+    margin-top: 0.25rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-main > .td-tabs {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    min-width: 0;
+    width: 100%;
+    margin-top: 0.75rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > :nth-child(4):has(.td-owner) {
+    grid-column: 2;
+    grid-row: 5;
+    min-width: 0;
+  }
+}
+
+/* Smaller desktop/tablet layouts return to natural document flow. */
+@media (max-width: 1100px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+  .tk-page:has(> .td-layout) > .td-layout > .td-main,
+  .tk-page:has(> .td-layout) > .td-layout > .td-aside {
+    display: block;
+  }
+  .tk-page:has(> .td-layout) .td-stats {
+    min-height: 0;
+    height: auto;
+    margin-top: 1.25rem;
+  }
+  .tk-page:has(> .td-layout) .td-tabs {
+    margin-top: 1.5rem;
+  }
+}
+
+
+/* Asset Profile and HorizonX are presented as two normal information
+   sections, side by side, rather than separate floating cards. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) .td-main > .td-tabs {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    min-width: 0;
+    width: 100%;
+    margin-top: .75rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > .td-related-data {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(2rem, 4vw, 4.5rem);
+    width: 100%;
+    min-width: 0;
+    margin-top: .25rem;
+  }
+}
+.td-related-data {
+  min-width: 0;
+}
+.td-related-data .td-asset-profile,
+.td-related-data .td-relationships--aside {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.td-related-data .td-asset-profile h3,
+.td-related-data .td-relationships--aside > h2,
+.td-related-data .td-relationships--aside .mx-eco__h {
+  margin: 0 0 .8rem;
+  padding: 0 0 .75rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -.015em;
+  line-height: 1.35;
+  text-transform: none;
+}
+.td-related-data .td-asset-profile dl > div {
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.td-related-data .td-asset-profile dt {
+  font-size: .88rem;
+}
+.td-related-data .td-asset-profile dd {
+  font-size: .88rem;
+}
+.td-related-data .td-relationships--aside .mx-eco {
+  min-width: 0;
+}
+.td-related-data .td-relationships--aside .mx-eco li {
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.td-related-data .td-relationships--aside .tk-note {
+  padding: .25rem 0;
+  font-size: .88rem;
+}
+@media (max-width: 1100px) {
+  .td-related-data {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+}
+@media (max-width: 680px) {
+  .td-related-data {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+
+/* Content order: overview/token tables first, then the two related data
+   sections (Asset Profile and HorizonX) side by side underneath. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) .td-main > .td-tabs {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .tk-page:has(> .td-layout) .td-aside > .td-related-data {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+}
+
+
+/* Compact Asset Profile aligned beside the four market-stat values. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) .td-aside > .td-asset-profile {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    width: 100%;
+    max-width: 22rem;
+    min-width: 0;
+    margin: 0;
+    padding: .8rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--card) 48%, transparent);
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > .td-related-data {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin-top: .5rem;
+  }
+}
+.td-aside > .td-asset-profile h3 {
+  margin: 0 0 .35rem;
+  padding: 0 0 .45rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .66rem;
+}
+.td-aside > .td-asset-profile dl > div {
+  padding: .42rem 0;
+}
+.td-aside > .td-asset-profile dt,
+.td-aside > .td-asset-profile dd {
+  font-size: .76rem;
+}
+.td-aside > .td-related-data .td-relationships--aside {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 1100px) {
+  .td-aside > .td-asset-profile {
+    margin-top: 1.25rem;
+  }
+  .td-aside > .td-related-data {
+    margin-top: 1.5rem;
+  }
+}
+
+
+/* Fix the stats/profile collision: an older full-width stats rule has higher
+   specificity, so explicitly constrain each item to its own desktop grid track. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(19rem, 22rem);
+    column-gap: clamp(1.5rem, 2.4vw, 2.75rem);
+    align-items: start;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    grid-column: 1 / 2 !important;
+    grid-row: 2 !important;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-aside > .td-asset-profile {
+    grid-column: 2 / 3 !important;
+    grid-row: 2 !important;
+    width: 100%;
+    max-width: 22rem;
+    min-width: 0;
+    justify-self: stretch;
+    align-self: start;
+    margin: 0;
+    z-index: 1;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-aside > .td-related-data {
+    grid-column: 1 / -1 !important;
+    grid-row: 4 !important;
+  }
+
+  .tk-page:has(> .td-layout) .td-stats > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 1100px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: 100%;
+    max-width: 100%;
+  }
+  .tk-page:has(> .td-layout) > .td-layout > .td-aside > .td-asset-profile {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    max-width: none;
+  }
+}
+
+
+/* Latest token detail layout: chart + swap above, compact full-width stats
+   beneath them. Asset Profile is removed, so statistics use the full content
+   width instead of being restricted to the former left-hand column. */
+@media (min-width: 1101px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    column-gap: clamp(1.5rem, 2.4vw, 2.75rem);
+    row-gap: .75rem;
+    align-items: start;
+  }
+
+  .tk-page:has(> .td-layout) .td-chart {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > :first-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 0 !important;
+    height: auto;
+    margin: .15rem 0 0;
+    align-content: start;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div {
+    min-width: 0;
+    min-height: 0;
+    padding: .75rem 1rem .75rem 0;
+    justify-content: flex-start;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div + div {
+    padding-left: 1rem;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-tabs {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: 100%;
+    min-width: 0;
+    margin-top: .75rem;
+  }
+
+  .tk-page:has(> .td-layout) .td-aside > .td-related-data {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: .25rem;
+  }
+}
+
+/* Remove the former profile-matching height and compress the statistics block
+   at every desktop breakpoint. */
+@media (min-width: 1001px) {
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-stats {
+    min-height: 0 !important;
+    align-content: start;
+    margin-top: .15rem;
+  }
+  .td-layout:not(.td-layout--horizonx) > .td-main > .td-stats > div {
+    justify-content: flex-start;
+  }
+  .td-tabs {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-width: 1100px) {
+  .tk-page:has(> .td-layout) > .td-layout {
+    row-gap: .85rem;
+  }
+  .tk-page:has(> .td-layout) .td-stats {
+    min-height: 0 !important;
+    height: auto;
+    margin-top: .75rem;
+  }
+  .tk-page:has(> .td-layout) .td-tabs {
+    margin-top: 1rem;
+  }
+}
+
+
+/* Keep the two-column grid strictly around the price chart and swap widget.
+   All statistics and information content flow full-width below that row. */
+.tk-page:has(> .td-layout) > .td-layout {
+  display: block !important;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 1rem;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-top-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  align-items: start;
+  gap: clamp(1.25rem, 2.4vw, 2.5rem);
+  width: 100%;
+  min-width: 0;
+}
+.tk-page:has(> .td-layout) .td-top-layout > .td-chart,
+.tk-page:has(> .td-layout) .td-top-layout > .td-swap-aside {
+  grid-column: auto;
+  grid-row: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  align-self: start;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-main {
+  display: block !important;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 0 !important;
+  height: auto;
+  margin: .9rem 0 0;
+  padding: .85rem 0;
+  align-content: start;
+  gap: 0;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div {
+  min-width: 0;
+  min-height: 0;
+  padding: .2rem 1rem .2rem 0;
+  justify-content: flex-start;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div + div {
+  padding-left: 1rem;
+}
+.tk-page:has(> .td-layout) .td-stats dd {
+  font-size: clamp(1.85rem, 2.2vw, 2.2rem);
+  line-height: 1.12;
+  letter-spacing: -.04em;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-main > .td-tabs {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-top: .85rem;
+}
+.tk-page:has(> .td-layout) > .td-layout > .td-relationships--below {
+  width: 100%;
+  min-width: 0;
+  margin-top: 1.5rem;
+}
+@media (max-width: 900px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-top-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: .75rem;
+  }
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div:nth-child(odd) {
+    padding-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div,
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div + div {
+    padding-left: 0;
+  }
+}
+
+
+/* Market statistics: stronger numeric hierarchy and more breathing room
+   below the chart divider. */
+@media (min-width: 761px) {
+  .td-stats {
+    padding-top: 1.35rem !important;
+    padding-bottom: 1.05rem !important;
+  }
+
+  .td-stats dt {
+    font-size: .98rem !important;
+    line-height: 1.4;
+  }
+
+  .td-stats dd {
+    margin-top: .72rem !important;
+    font-size: clamp(2.25rem, 2.65vw, 2.75rem) !important;
+    line-height: 1.08 !important;
+    letter-spacing: -.045em;
+  }
+
+  .td-stats dd small {
+    margin-top: .55rem !important;
+    font-size: .86rem !important;
+    line-height: 1.4;
+  }
+
+  .td-stats > div,
+  .td-stats > div + div {
+    padding-top: .35rem;
+    padding-bottom: .45rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .td-stats {
+    padding-top: 1rem !important;
+    padding-bottom: .85rem !important;
+  }
+
+  .td-stats dd {
+    margin-top: .55rem !important;
+    font-size: clamp(1.8rem, 7vw, 2.2rem) !important;
+  }
+}
+
+
+/* Give the market-statistics band more vertical breathing room. */
+@media (min-width: 761px) {
+  .td-stats {
+    padding-top: 2.1rem !important;
+    padding-bottom: 1.85rem !important;
+    min-height: 0;
+  }
+
+  .td-stats dt {
+    margin-bottom: 0;
+    line-height: 1.45;
+  }
+
+  .td-stats dd {
+    margin-top: 1rem !important;
+    line-height: 1.12 !important;
+  }
+
+  .td-stats dd small {
+    display: block;
+    margin-top: .75rem !important;
+    line-height: 1.45;
+  }
+
+  .td-stats > div,
+  .td-stats > div + div {
+    padding-top: .45rem;
+    padding-bottom: .55rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .td-stats {
+    padding-top: 1.5rem !important;
+    padding-bottom: 1.35rem !important;
+    row-gap: 1.25rem;
+  }
+
+  .td-stats dd {
+    margin-top: .8rem !important;
+  }
+
+  .td-stats dd small {
+    display: block;
+    margin-top: .55rem !important;
+  }
+}
+
+
+/* Center each statistic and balance the vertical breathing room inside the
+   band, so the space above the labels matches the space below the captions. */
+@media (min-width: 761px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    box-sizing: border-box;
+    padding: 2rem 0 !important;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    align-items: stretch;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div,
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div + div {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0 1rem !important;
+    border-bottom: 0;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dt,
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dd {
+    width: 100%;
+    text-align: center;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dd small {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats {
+    padding: 1.5rem 0 !important;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: .75rem .5rem !important;
+  }
+
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dt,
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dd,
+  .tk-page:has(> .td-layout) > .td-layout > .td-main > .td-stats dd small {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+
+/* Full-bleed only for the top market chart + swap row.
+   The rest of the token detail page keeps its normal horizontal gutters. */
+.tk-page:has(> .td-layout) > .td-layout > .td-top-layout {
+  width: calc(100% + 2rem);
+  max-width: none;
+  margin-left: -1rem;
+  margin-right: -1rem;
+}
+
+@media (max-width: 760px) {
+  .tk-page:has(> .td-layout) > .td-layout > .td-top-layout {
+    width: calc(100% + 2rem);
+    margin-left: -1rem;
+    margin-right: -1rem;
+  }
+}
+
+
+/* Remove the inner token-page gutters only.
+   The outer application/content wrapper keeps its own page gutters.
+   Preserve the existing top and bottom padding on .tk-page. */
+.tk-page:has(> .td-layout) {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+
+/* Give the chart its own left inset while keeping the swap panel aligned
+   with the right edge of the full-bleed chart/swap row. */
+.tk-page:has(> .td-layout) .td-top-layout > .td-chart {
+  box-sizing: border-box;
+  padding-left: 1.25rem;
+}
+
+@media (max-width: 760px) {
+  .tk-page:has(> .td-layout) .td-top-layout > .td-chart {
+    padding-left: 1rem;
+  }
+}
+
+
+/* Similar tokens: single-line heading/actions and a restrained horizontal marquee. */
+.td-similar-section {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.td-similar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  width: 100%;
+  margin-bottom: .55rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.td-similar-section .td-similar-header > h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.td-similar-section .td-subnav {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 1.35rem;
+  margin: 0;
+}
+.td-similar-marquee {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1.5%, #000 98.5%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1.5%, #000 98.5%, transparent);
+}
+.td-similar-track {
+  display: flex;
+  width: max-content;
+  animation: td-similar-marquee 34s linear infinite;
+  will-change: transform;
+}
+.td-similar-section .td-similar {
+  display: flex;
+  flex: 0 0 auto;
+  width: max-content;
+  gap: clamp(1.25rem, 2.5vw, 2.5rem);
+  margin: 0;
+  padding: 0 1.25rem 0 0;
+  list-style: none;
+}
+.td-similar-section .td-similar > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  width: clamp(15rem, 22vw, 23rem);
+  min-width: 15rem;
+  padding: .75rem 0;
+  border-bottom: 0;
+}
+.td-similar-section .td-similar-track { min-width: 0; }
+.td-similar-section .td-similar-marquee:hover .td-similar-track {
+  animation-play-state: paused;
+}
+@keyframes td-similar-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (max-width: 640px) {
+  .td-similar-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: .65rem 1rem;
+  }
+  .td-similar-section .td-subnav {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+  }
+  .td-similar-section .td-similar > li {
+    width: 15rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .td-similar-track {
+    animation: none;
+  }
+}
+
+
+/* Fill the open middle column in each similar-token ticker with its own sparkline. */
+.td-similar-section .td-similar > li {
+  grid-template-columns: minmax(7.5rem, 1.05fr) minmax(4.5rem, .9fr) auto;
+  gap: clamp(.65rem, 1.2vw, 1.15rem);
+  align-items: center;
+}
+.td-similar-sparkline {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  overflow: visible;
+  opacity: .9;
+}
+.td-similar-sparkline.is-up { color: var(--success, #55cda5); }
+.td-similar-sparkline.is-down { color: var(--danger, #f06b82); }
+
+/* The similar-token ticker is the final content block; don't leave the page's
+   generic 80px bottom padding between it and the footer. */
+.tk-page:has(.td-similar-section) {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+.tk-page:has(.td-similar-section) > .td-layout {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+.td-similar-section {
+  /* Small breathing room between the ticker and the footer. */
+  padding-bottom: 1.5rem !important;
+  margin-bottom: 0 !important;
+}
+
+
+/* Similar-token ticker items should not have individual underline rules. */
+.td-similar-section .td-similar > li {
+  border-bottom: 0 !important;
 }

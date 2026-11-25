@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { useMultiWallet, openReownAppKit } from "@/web3";
+import { useMultiWallet } from "@/web3";
 import { useModal } from "@/contexts/modal-context";
 import { toast } from "sonner";
 import { AccountWorkspace } from "@/components/account/account-workspace";
@@ -154,7 +154,7 @@ export default function AccountConnectionsPage() {
                       size="sm"
                       onClick={() => {
                         if (eco.id === "evm") {
-                          openReownAppKit("Connect");
+                          openModal("CONNECT_WALLET", { ecosystem: "evm" });
                         } else if (eco.id === "ton") {
                           openModal("CONNECT_WALLET", { ecosystem: "ton" });
                         } else if (eco.id === "solana") {

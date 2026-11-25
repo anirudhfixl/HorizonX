@@ -83,3 +83,12 @@
   .entity-detail-market-summary > div:nth-child(n+3) { border-top:1px solid var(--border); }
 }
 @media(prefers-reduced-motion:reduce) { .entity-detail-page * { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; } }
+
+/* Token detail: compact asset profile card below the swap widget. */
+.td-asset-profile { min-width:0; padding:1rem; border:1px solid var(--border); border-radius:12px; background:color-mix(in srgb,var(--card) 48%,transparent); }
+.td-asset-profile h3 { margin:0 0 .9rem; color:var(--muted-foreground); font-size:.66rem; font-weight:650; letter-spacing:.015em; text-transform:uppercase; }
+.td-asset-profile dl { margin:0; }
+.td-asset-profile dl > div { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-width:0; padding:.72rem 0; border-bottom:1px solid color-mix(in srgb,var(--border) 78%,transparent); }
+.td-asset-profile dl > div:last-child { border-bottom:0; }
+.td-asset-profile dt { min-width:0; color:var(--muted-foreground); font-size:.82rem; }
+.td-asset-profile dd { min-width:0; margin:0; color:var(--foreground); font:500 .82rem/1.35 var(--font-mono),monospace; text-align:right; overflow-wrap:anywhere; }

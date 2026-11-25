@@ -4,6 +4,7 @@ import { useWallet } from "@/contexts/wallet-context";
 import { useModal } from "@/contexts/modal-context";
 import { Loader2, AlertTriangle, Wallet } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { Identicon } from "@/components/modals/wallet-ui";
 
 const PRIMARY_ENTRY_LABELS = new Set(["Explore", "Projects", "Tokens", "Launchpad", "Airdrops", "Staking", "Markets", "Partners", "Account"]);
 
@@ -323,7 +324,7 @@ export function TopNav() {
                 </>
               ) : (
                 <>
-                  <span className="wallet-dot" />
+                  <Identicon seed={displayAddress ?? ""} size={20} />
                   <span className="wallet-balance">{displayBalance} ETH</span>
                   <span className="wallet-address">{displayAddress}</span>
                   {isDemoActive && (

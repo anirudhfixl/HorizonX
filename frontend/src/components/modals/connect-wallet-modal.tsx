@@ -1,50 +1,55 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { useWallet } from "@/contexts/wallet-context";
 import { useModal } from "@/contexts/modal-context";
-import { useMultiWallet, openReownAppKit } from "@/web3";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { useMultiWallet } from "@/web3";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   Wallet,
   Sparkles,
   Loader2,
   AlertCircle,
-  X,
-  CheckCircle2,
   ArrowLeft,
   QrCode,
   Laptop,
-  Smartphone,
   ExternalLink,
   Copy,
   Check,
   RefreshCw,
   Info,
+  ShieldCheck,
+  Download,
 } from "lucide-react";
 import {
   MetaMaskLogo,
   PhantomLogo,
   GramWalletLogo,
   TronLinkLogo,
+  TonkeeperLogo,
 } from "@/components/shared/wallet-icons";
 import { QrCodeSvg } from "@/web3/utils/qr-code";
 import { TON_CONFIG } from "@/web3/config/ton.config";
 import type { BlockchainEcosystem } from "@/web3/types/wallet.types";
 import { toast } from "sonner";
+import {
+  ConnectionMeter,
+  InitialsTile,
+  LogoTile,
+  ModalHeaderBar,
+  Notice,
+  Pill,
+  Segmented,
+  WalletRow,
+  ECOSYSTEM_META,
+  ECOSYSTEM_ORDER,
+  shortenMiddle,
+} from "./wallet-ui";
 
 interface EcosystemOption {
   id: BlockchainEcosystem;
   name: string;
   networkName: string;
   walletName: string;
-  badge: string;
-  iconBg: string;
+  brand: string;
   renderIcon: (props: { className?: string }) => React.JSX.Element;
 }
 
@@ -54,8 +59,7 @@ const ECOSYSTEM_OPTIONS: EcosystemOption[] = [
     name: "Ethereum Sepolia",
     networkName: "Sepolia Testnet (11155111)",
     walletName: "MetaMask",
-    badge: "Preferred EVM",
-    iconBg: "bg-[#e2761b]/10 border-[#e2761b]/25",
+    brand: ECOSYSTEM_META.evm.brand,
     renderIcon: (props) => <MetaMaskLogo {...props} />,
   },
   {
@@ -63,8 +67,7 @@ const ECOSYSTEM_OPTIONS: EcosystemOption[] = [
     name: "Solana Devnet",
     networkName: "Devnet Cluster",
     walletName: "Phantom",
-    badge: "Preferred Solana",
-    iconBg: "bg-[#534bb1]/10 border-[#534bb1]/25",
+    brand: ECOSYSTEM_META.solana.brand,
     renderIcon: (props) => <PhantomLogo {...props} />,
   },
   {
@@ -72,8 +75,7 @@ const ECOSYSTEM_OPTIONS: EcosystemOption[] = [
     name: "TON Testnet",
     networkName: "Testnet Workchain (-3)",
     walletName: "Gram Wallet",
-    badge: "Preferred TON",
-    iconBg: "bg-[#0098ea]/10 border-[#0098ea]/25",
+    brand: ECOSYSTEM_META.ton.brand,
     renderIcon: (props) => <GramWalletLogo {...props} />,
   },
   {
@@ -81,14 +83,21 @@ const ECOSYSTEM_OPTIONS: EcosystemOption[] = [
     name: "TRON Shasta",
     networkName: "Shasta Testnet (0x94a9059e)",
     walletName: "TronLink",
-    badge: "Preferred TRON",
-    iconBg: "bg-[#ff0613]/10 border-[#ff0613]/25",
+    brand: ECOSYSTEM_META.tron.brand,
     renderIcon: (props) => <TronLinkLogo {...props} />,
   },
 ];
 
+/** Header copy for the dedicated per-ecosystem views (presentation only). */
+const FLOW_COPY: Record<BlockchainEcosystem, { title: string; description: string; walletName: string }> = {
+  evm: { title: "Connect MetaMask", description: "Ethereum Sepolia Testnet (11155111)", walletName: "MetaMask" },
+  solana: { title: "Connect Solana", description: "Solana Devnet Cluster", walletName: "Phantom" },
+  ton: { title: "Connect TON", description: "TON Testnet Workchain (-3)", walletName: "Gram Wallet" },
+  tron: { title: "Connect TRON", description: "TRON Shasta Testnet (0x94a9059e)", walletName: "TronLink" },
+};
+
 export function ConnectWalletModal() {
-  const { isDemoActive, connectDemo, disconnectDemo } = useWallet();
+  const { isDemoActive, demoAddress, connectDemo, disconnectDemo } = useWallet();
   const multiWallet = useMultiWallet();
   const { isOpen, closeModal, openModal, modalProps } = useModal();
 
@@ -98,6 +107,7 @@ export function ConnectWalletModal() {
   // Sub-tabs inside dedicated views
   const [solanaTab, setSolanaTab] = useState<"extension" | "qr">("extension");
   const [tonTab, setTonTab] = useState<"qr" | "wallets">("qr");
+  const [evmTab, setEvmTab] = useState<"extension" | "qr">("extension");
 
   // Error and pending states
   const [connectError, setConnectError] = useState<string | null>(null);
@@ -108,6 +118,7 @@ export function ConnectWalletModal() {
 
   // Provider detection state
   const [detectedExtensions, setDetectedExtensions] = useState({
+    metaMask: false,
     phantom: false,
     gram: false,
     tronLink: false,
@@ -116,6 +127,7 @@ export function ConnectWalletModal() {
   const checkExtensions = useCallback(() => {
     if (typeof window === "undefined") return;
     const anyWin = window as unknown as {
+      ethereum?: { isMetaMask?: boolean; providers?: Array<{ isMetaMask?: boolean }> };
       phantom?: { solana?: { isPhantom?: boolean } };
       solana?: { isPhantom?: boolean };
       tonconnect?: { gramwallet?: unknown };
@@ -125,7 +137,9 @@ export function ConnectWalletModal() {
       tronLink?: unknown;
     };
 
+    const eth = anyWin?.ethereum;
     setDetectedExtensions({
+      metaMask: Boolean(eth?.isMetaMask === true || eth?.providers?.some((p) => p?.isMetaMask === true)),
       phantom: Boolean(anyWin?.phantom?.solana?.isPhantom === true || anyWin?.solana?.isPhantom === true),
       gram: Boolean(anyWin?.tonconnect?.gramwallet || anyWin?.gramwallet || anyWin?.gramWallet),
       tronLink: Boolean(anyWin?.tronWeb || anyWin?.tronLink),
@@ -141,7 +155,10 @@ export function ConnectWalletModal() {
       setConnectError(null);
       if (
         modalProps?.ecosystem &&
-        (modalProps.ecosystem === "ton" || modalProps.ecosystem === "tron" || modalProps.ecosystem === "solana")
+        (modalProps.ecosystem === "evm" ||
+          modalProps.ecosystem === "ton" ||
+          modalProps.ecosystem === "tron" ||
+          modalProps.ecosystem === "solana")
       ) {
         setSelectedEcoFlow(modalProps.ecosystem as BlockchainEcosystem);
       }
@@ -172,6 +189,27 @@ export function ConnectWalletModal() {
     return `https://connect.gramwallet.io/ton-connect?v=2&id=${sessionId}&r=${encodeURIComponent(JSON.stringify(requestPayload))}`;
   }, [sessionId]);
 
+  const evmQrPayload = useMemo(() => {
+    // MetaMask mobile deep link: opens this dApp inside the MetaMask in-app browser,
+    // where the normal approval prompt appears. No connection is simulated.
+    if (typeof window === "undefined") return "https://metamask.app.link/dapp/horizonx.io";
+    return `https://metamask.app.link/dapp/${window.location.host}${window.location.pathname}${window.location.search}`;
+  }, []);
+
+  // One unified flow: as soon as the ecosystem being connected reports a live
+  // connection (extension approval, QR hand-off or an already-restored session),
+  // swap this popup for the Connected Wallet popup. openModal replaces the active
+  // modal, so there is never a second dialog on screen.
+  const flowConnected = selectedEcoFlow !== null ? multiWallet[selectedEcoFlow].isConnected : false;
+  useEffect(() => {
+    if (open && selectedEcoFlow !== null && flowConnected) {
+      openModal("WALLET_DETAILS", { ecosystem: selectedEcoFlow });
+    }
+  }, [open, selectedEcoFlow, flowConnected, openModal]);
+
+  // Guards against double submits (e.g. a second MetaMask request while one is pending).
+  const connectingRef = useRef<BlockchainEcosystem | null>(null);
+
   const handleCopyPayload = (text: string, label: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(text);
@@ -183,782 +221,638 @@ export function ConnectWalletModal() {
     }
   };
 
-  const handleSelectEcosystem = async (eco: BlockchainEcosystem) => {
+  const handleSelectEcosystem = (eco: BlockchainEcosystem) => {
     setConnectError(null);
-    if (eco === "evm") {
-      // Reown AppKit is the EVM connection interface (QR, MetaMask, Mobile, Coinbase)
-      closeModal();
-      await openReownAppKit("Connect");
-      return;
-    }
-    // Solana, TON, TRON open their dedicated wallet selection interface first
+    // Every ecosystem (including MetaMask / EVM) opens its dedicated HorizonX connection view
     setSelectedEcoFlow(eco);
   };
 
   const handleExecuteConnect = async (eco: BlockchainEcosystem) => {
+    if (connectingRef.current) return;
+    connectingRef.current = eco;
     setConnectError(null);
     try {
-      if (eco === "solana") {
+      // Success is picked up by the flowConnected effect above, which moves on to Connected Wallet.
+      if (eco === "evm") {
+        await multiWallet.evm.connect();
+      } else if (eco === "solana") {
         await multiWallet.solana.connect();
-        closeModal();
       } else if (eco === "ton") {
         await multiWallet.ton.connect();
-        closeModal();
       } else if (eco === "tron") {
         await multiWallet.tron.connect();
-        closeModal();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Connection failed";
+      const raw = err instanceof Error ? err.message : "Connection failed";
       if (
-        !msg.includes("User rejected") &&
-        !msg.includes("cancelled") &&
-        !msg.includes("User denied") &&
-        !msg.includes("declined")
+        !/user rejected|rejected|cancelled|canceled|user denied|declined|closed/i.test(raw)
       ) {
-        setConnectError(msg);
+        setConnectError(
+          eco === "evm" && /provider not found|not found/i.test(raw)
+            ? "MetaMask was not detected in this browser. Install the extension or use the Mobile QR option."
+            : raw
+        );
       }
+    } finally {
+      connectingRef.current = null;
     }
   };
 
   const handleDemoConnect = () => {
     connectDemo();
-    closeModal();
+    openModal("WALLET_DETAILS", { ecosystem: "evm", isDemo: true });
   };
+
+
+  // ---------------------------------------------------------------------------
+  // Presentation helpers (no new behaviour: every action calls an existing handler)
+  // ---------------------------------------------------------------------------
+  const demoShort = shortenMiddle(demoAddress);
+
+  const optionFor = (eco: BlockchainEcosystem) => ECOSYSTEM_OPTIONS.find((o) => o.id === eco)!;
+
+  const renderTile = (eco: BlockchainEcosystem, size: "sm" | "md" | "lg" = "md") => {
+    const opt = optionFor(eco);
+    return (
+      <LogoTile brand={opt.brand} size={size} bleed={ECOSYSTEM_META[eco].bleed}>
+        {opt.renderIcon({ className: "" })}
+      </LogoTile>
+    );
+  };
+
+  const handleBack = () => {
+    setConnectError(null);
+    if (modalProps?.returnTo === "WALLET_DETAILS") {
+      openModal("WALLET_DETAILS", { ecosystem: selectedEcoFlow });
+    } else {
+      setSelectedEcoFlow(null);
+    }
+  };
+
+  const errorNotice = connectError ? (
+    <Notice
+      tone="danger"
+      role="alert"
+      icon={<AlertCircle />}
+      title="Connection failed"
+      actions={
+        <>
+          {selectedEcoFlow !== null && (
+            <button
+              type="button"
+              className="hx-w-btn hx-w-btn-outline hx-w-btn-sm"
+              onClick={() => handleExecuteConnect(selectedEcoFlow)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Try again
+            </button>
+          )}
+          <button type="button" className="hx-w-btn hx-w-btn-ghost hx-w-btn-sm" onClick={() => setConnectError(null)}>
+            Dismiss
+          </button>
+        </>
+      }
+    >
+      {connectError}
+    </Notice>
+  ) : null;
+
+  const pendingNotice = (title: string, text: string, onCancel: () => void) => (
+    <Notice
+      tone="accent"
+      role="status"
+      icon={<Loader2 className="animate-spin" />}
+      title={title}
+      actions={
+        <button type="button" className="hx-w-btn hx-w-btn-ghost hx-w-btn-sm" onClick={onCancel}>
+          Cancel
+        </button>
+      }
+    >
+      {text}
+    </Notice>
+  );
+
+  const connectButton = (eco: BlockchainEcosystem, connecting: boolean) => (
+    <button
+      type="button"
+      className="hx-w-btn hx-w-btn-primary hx-w-btn-sm"
+      disabled={connecting}
+      onClick={() => handleExecuteConnect(eco)}
+    >
+      {connecting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+      {connecting ? "Connecting" : "Connect"}
+    </button>
+  );
+
+  const externalLink = (href: string, label: string, kind: "outline" | "ghost" = "outline") => (
+    <a
+      className={`hx-w-btn hx-w-btn-${kind} hx-w-btn-sm`}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {label} <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+
+  const installedPill = (detected: boolean) =>
+    detected ? (
+      <Pill tone="ok" dot>
+        Installed
+      </Pill>
+    ) : (
+      <Pill>Not installed</Pill>
+    );
+
+  const renderQrPanel = (opts: {
+    payload: string;
+    title: string;
+    text: string;
+    copyLabel: string;
+    copyButton: string;
+    steps: React.ReactNode[];
+  }) => (
+    <>
+      <div className="hx-w-qr">
+        <div className="hx-w-qr-frame">
+          <QrCodeSvg value={opts.payload} size={190} />
+        </div>
+        <div>
+          <p className="hx-w-qr-title">{opts.title}</p>
+          <p className="hx-w-qr-text">{opts.text}</p>
+        </div>
+        <button
+          type="button"
+          className="hx-w-btn hx-w-btn-outline hx-w-btn-sm"
+          onClick={() => handleCopyPayload(opts.payload, opts.copyLabel)}
+        >
+          {copiedPayload ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          {copiedPayload ? "Copied" : opts.copyButton}
+        </button>
+      </div>
+      <ol className="hx-w-steps" aria-label="How to connect with QR">
+        {opts.steps.map((step, i) => (
+          <li key={i}>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
 
   return (
     <Dialog open={open} onOpenChange={(val) => !val && closeModal()}>
-      <DialogContent
-        showCloseButton={false}
-        className="hx-wallet-modal-content"
-      >
-        {/* ========================================================================= */}
-        {/* SCENARIO 1: Dedicated Ecosystem Connection Flow (Solana / TON / TRON)     */}
-        {/* ========================================================================= */}
+      <DialogContent showCloseButton={false} className="hx-wallet-modal-content hx-w-shell">
         {selectedEcoFlow !== null ? (
           <>
-            {/* Dedicated Flow Header with Back Navigation */}
-            <DialogHeader className="hx-wallet-modal-header text-left">
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (modalProps?.returnTo === "WALLET_DETAILS") {
-                      openModal("WALLET_DETAILS", { ecosystem: selectedEcoFlow });
-                    } else {
-                      setSelectedEcoFlow(null);
-                    }
-                  }}
-                  aria-label="Back"
-                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-border/60 bg-secondary/40 text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors text-xs font-semibold shrink-0"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Back</span>
-                </button>
-
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
-                  {selectedEcoFlow === "solana" ? (
-                    <PhantomLogo className="h-4.5 w-4.5 object-contain" />
-                  ) : selectedEcoFlow === "ton" ? (
-                    <GramWalletLogo className="h-4.5 w-4.5 object-contain" />
-                  ) : (
-                    <TronLinkLogo className="h-4.5 w-4.5 object-contain" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <DialogTitle className="text-sm sm:text-base font-bold tracking-tight text-foreground truncate">
-                    {selectedEcoFlow === "solana"
-                      ? "Connect Solana"
-                      : selectedEcoFlow === "ton"
-                      ? "Connect TON"
-                      : "Connect TRON"}
-                  </DialogTitle>
-                  <DialogDescription className="text-[11px] text-muted-foreground truncate">
-                    {selectedEcoFlow === "solana"
-                      ? "Solana Devnet Cluster"
-                      : selectedEcoFlow === "ton"
-                      ? "TON Testnet Workchain (-3)"
-                      : "TRON Shasta Testnet (0x94a9059e)"}
-                  </DialogDescription>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Close modal"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors ml-2"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </DialogHeader>
-
-            {/* Dedicated Flow Body */}
-            <div className="hx-wallet-modal-body space-y-4">
-              {/* Error Message */}
-              {connectError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive animate-in fade-in-50"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">Connection failed</p>
-                    <p className="mt-0.5 break-words text-[11px] opacity-90 leading-relaxed">
-                      {connectError}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setConnectError(null)}
-                    aria-label="Dismiss error"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-destructive/70 hover:text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" />
+            {/* ===================================================================== */}
+            {/* Dedicated ecosystem flow: Solana / TON / TRON                          */}
+            {/* ===================================================================== */}
+            <ModalHeaderBar
+              leading={
+                <>
+                  <button type="button" className="hx-w-back" onClick={handleBack} aria-label="Back">
+                    <ArrowLeft className="h-4 w-4" />
                   </button>
-                </div>
-              )}
+                  {renderTile(selectedEcoFlow, "sm")}
+                </>
+              }
+              title={FLOW_COPY[selectedEcoFlow].title}
+              description={FLOW_COPY[selectedEcoFlow].description}
+              onClose={closeModal}
+            />
 
-              {/* -------------------- SOLANA FLOW -------------------- */}
-              {selectedEcoFlow === "solana" && (
-                <div className="space-y-4">
-                  {/* Solana Sub-tabs */}
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-secondary/30 border border-border/40 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setSolanaTab("extension")}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg transition-all ${
-                        solanaTab === "extension"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Laptop className="h-3.5 w-3.5" />
-                      <span>Browser Extension</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSolanaTab("qr")}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg transition-all ${
-                        solanaTab === "qr"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>Mobile QR Code</span>
-                    </button>
-                  </div>
+            <div className="hx-w-body">
+              <div className="hx-w-view" key={`flow-${selectedEcoFlow}`}>
+                {errorNotice}
 
-                  {solanaTab === "extension" ? (
-                    <div className="space-y-3">
-                      {/* Phantom Card (Preferred) */}
-                      <div className="rounded-xl border border-border/70 bg-card/60 p-3.5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-[#534bb1]/10 border-[#534bb1]/25">
-                            <PhantomLogo className="h-5 w-5 object-contain" />
+                {/* ------------------------- MetaMask / EVM ------------------------ */}
+                {selectedEcoFlow === "evm" && (
+                  <>
+                    <Segmented
+                      label="MetaMask connection method"
+                      value={evmTab}
+                      onChange={setEvmTab}
+                      options={[
+                        { value: "extension", label: "Browser extension", icon: <Laptop /> },
+                        { value: "qr", label: "Mobile QR", icon: <QrCode /> },
+                      ]}
+                    />
+
+                    {evmTab === "extension" ? (
+                      <>
+                        <div className="hx-w-list">
+                          <WalletRow
+                            leading={renderTile("evm")}
+                            title="MetaMask"
+                            status={installedPill(detectedExtensions.metaMask)}
+                            subtitle={
+                              detectedExtensions.metaMask ? (
+                                <span className="is-ok">Extension detected</span>
+                              ) : (
+                                "MetaMask browser extension"
+                              )
+                            }
+                            busy={multiWallet.evm.isConnecting}
+                            trailing={
+                              detectedExtensions.metaMask
+                                ? connectButton("evm", multiWallet.evm.isConnecting)
+                                : externalLink("https://metamask.io/download/", "Install")
+                            }
+                          />
+                        </div>
+
+                        {!detectedExtensions.metaMask && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" className="hx-w-btn hx-w-btn-outline hx-w-btn-sm" onClick={checkExtensions}>
+                              <RefreshCw className="h-3.5 w-3.5" /> Check again
+                            </button>
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs sm:text-sm font-bold text-foreground">Phantom</span>
-                              <span className="rounded-full bg-secondary/80 border border-border/40 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
-                                Preferred
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                              {detectedExtensions.phantom ? (
-                                <span className="text-emerald-400 font-medium">● Extension Detected</span>
+                        )}
+
+                        {multiWallet.evm.isConnecting &&
+                          pendingNotice(
+                            "Waiting for MetaMask",
+                            "Approve the connection request in the MetaMask popup.",
+                            () => multiWallet.evm.clearError()
+                          )}
+                      </>
+                    ) : (
+                      renderQrPanel({
+                        payload: evmQrPayload,
+                        title: "Scan with MetaMask mobile",
+                        text: "Open HorizonX inside MetaMask and connect on Ethereum Sepolia.",
+                        copyLabel: "MetaMask connection",
+                        copyButton: "Copy connection link",
+                        steps: [
+                          "Open your phone camera.",
+                          "Scan the code to open HorizonX inside MetaMask.",
+                          "Approve the connection on Ethereum Sepolia.",
+                        ],
+                      })
+                    )}
+                  </>
+                )}
+
+                {/* ---------------------------- Solana ---------------------------- */}
+                {selectedEcoFlow === "solana" && (
+                  <>
+                    <Segmented
+                      label="Solana connection method"
+                      value={solanaTab}
+                      onChange={setSolanaTab}
+                      options={[
+                        { value: "extension", label: "Browser extension", icon: <Laptop /> },
+                        { value: "qr", label: "Mobile QR", icon: <QrCode /> },
+                      ]}
+                    />
+
+                    {solanaTab === "extension" ? (
+                      <>
+                        <div className="hx-w-list">
+                          <WalletRow
+                            leading={renderTile("solana")}
+                            title="Phantom"
+                            status={installedPill(detectedExtensions.phantom)}
+                            subtitle={
+                              detectedExtensions.phantom ? (
+                                <span className="is-ok">Extension detected</span>
                               ) : (
                                 "Phantom browser extension"
-                              )}
-                            </p>
-                          </div>
+                              )
+                            }
+                            busy={multiWallet.solana.isConnecting}
+                            trailing={
+                              detectedExtensions.phantom
+                                ? connectButton("solana", multiWallet.solana.isConnecting)
+                                : externalLink("https://phantom.app/download", "Install")
+                            }
+                          />
                         </div>
 
-                        {detectedExtensions.phantom ? (
-                          <Button
-                            size="sm"
-                            disabled={multiWallet.solana.isConnecting}
-                            onClick={() => handleExecuteConnect("solana")}
-                            className="h-8 text-xs font-semibold px-3.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                          >
-                            {multiWallet.solana.isConnecting ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                            ) : null}
-                            Connect
-                          </Button>
-                        ) : (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs font-semibold px-3 border-border/70 hover:bg-secondary/70"
-                          >
-                            <a href="https://phantom.app/download" target="_blank" rel="noopener noreferrer">
-                              Install <ExternalLink className="h-3 w-3 ml-1" />
-                            </a>
-                          </Button>
-                        )}
-                      </div>
-
-                      {/* Solflare Card (Compatible) */}
-                      <div className="rounded-xl border border-border/40 bg-card/30 p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/40 bg-secondary/40 text-muted-foreground font-bold text-xs">
-                            SOL
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-xs font-semibold text-foreground">Solflare</span>
-                            <p className="text-[10px] text-muted-foreground">Compatible Solana Wallet</p>
-                          </div>
+                        <p className="hx-w-section-label">Other compatible wallets</p>
+                        <div className="hx-w-list">
+                          <WalletRow
+                            muted
+                            leading={<InitialsTile initials="SF" />}
+                            title="Solflare"
+                            subtitle="Compatible Solana wallet"
+                            trailing={externalLink("https://solflare.com/download", "Get wallet", "ghost")}
+                          />
                         </div>
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                        >
-                          <a href="https://solflare.com/download" target="_blank" rel="noopener noreferrer">
-                            Get Wallet <ExternalLink className="h-3 w-3 ml-1" />
-                          </a>
-                        </Button>
-                      </div>
 
-                      {/* Pending Connection Banner */}
-                      {multiWallet.solana.isConnecting && (
-                        <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 flex items-center justify-between gap-2.5 text-xs text-primary animate-pulse">
-                          <div className="flex items-center gap-2">
-                            <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                            <span>Waiting for Phantom approval... Check wallet popup.</span>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => multiWallet.solana.clearError()}
-                            className="h-6 text-[10px] px-2 text-primary hover:bg-primary/20"
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    /* Solana Mobile QR View */
-                    <div className="space-y-3 text-center py-2">
-                      <div className="inline-block mx-auto rounded-2xl p-2.5 bg-white shadow-xl">
-                        <QrCodeSvg value={solanaQrPayload} size={190} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-foreground">Scan with Phantom Mobile</p>
-                        <p className="text-[11px] text-muted-foreground max-w-xs mx-auto mt-0.5">
-                          Open your Phantom mobile camera to establish an instant connection on Solana Devnet.
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCopyPayload(solanaQrPayload, "Solana connection")}
-                        className="h-8 text-xs font-semibold gap-1.5 border-border/70 hover:bg-secondary/70"
-                      >
-                        {copiedPayload ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copiedPayload ? "Copied URI" : "Copy Connection Link"}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
+                        {multiWallet.solana.isConnecting &&
+                          pendingNotice(
+                            "Waiting for Phantom",
+                            "Approve the connection request in the Phantom popup.",
+                            () => multiWallet.solana.clearError()
+                          )}
+                      </>
+                    ) : (
+                      renderQrPanel({
+                        payload: solanaQrPayload,
+                        title: "Scan with Phantom mobile",
+                        text: "Connect instantly on Solana Devnet from your phone.",
+                        copyLabel: "Solana connection",
+                        copyButton: "Copy connection link",
+                        steps: [
+                          "Open your phone camera.",
+                          "Scan the code to open HorizonX inside Phantom.",
+                          "Approve the connection on Solana Devnet.",
+                        ],
+                      })
+                    )}
+                  </>
+                )}
 
-              {/* -------------------- TON FLOW (NEXORA REFERENCE) -------------------- */}
-              {selectedEcoFlow === "ton" && (
-                <div className="space-y-4">
-                  {/* TON Sub-tabs */}
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-secondary/30 border border-border/40 text-xs font-semibold">
-                    <button
-                      type="button"
-                      onClick={() => setTonTab("qr")}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all ${
-                        tonTab === "qr"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <QrCode className="h-3.5 w-3.5" />
-                      <span>QR Code</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTonTab("wallets")}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg transition-all ${
-                        tonTab === "wallets"
-                          ? "bg-primary text-primary-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <Wallet className="h-3.5 w-3.5" />
-                      <span>Wallets</span>
-                    </button>
-                  </div>
+                {/* ------------------------------ TON ----------------------------- */}
+                {selectedEcoFlow === "ton" && (
+                  <>
+                    <Segmented
+                      label="TON connection method"
+                      value={tonTab}
+                      onChange={setTonTab}
+                      options={[
+                        { value: "qr", label: "QR code", icon: <QrCode /> },
+                        { value: "wallets", label: "Wallets", icon: <Wallet /> },
+                      ]}
+                    />
 
-                  {tonTab === "qr" ? (
-                    /* TON Connect Real QR Code View */
-                    <div className="space-y-3 text-center py-2">
-                      <div className="inline-block mx-auto rounded-2xl p-2.5 bg-white shadow-xl">
-                        <QrCodeSvg value={tonQrPayload} size={190} />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-foreground">TON Connect QR Code</p>
-                        <p className="text-[11px] text-muted-foreground max-w-xs mx-auto mt-0.5">
-                          Scan with Gram Wallet Mobile or any TON Connect wallet on TON Testnet (-3).
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCopyPayload(tonQrPayload, "TON Connect")}
-                        className="h-8 text-xs font-semibold gap-1.5 border-border/70 hover:bg-secondary/70"
-                      >
-                        {copiedPayload ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copiedPayload ? "Copied URI" : "Copy Connection URI"}
-                      </Button>
-                    </div>
-                  ) : (
-                    /* Available TON Wallets */
-                    <div className="space-y-2.5">
-                      {/* Gram Wallet (Preferred) */}
-                      <div className="rounded-xl border border-border/70 bg-card/60 p-3.5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-[#0098ea]/10 border-[#0098ea]/25">
-                            <GramWalletLogo className="h-5 w-5 object-contain" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs sm:text-sm font-bold text-foreground">Gram Wallet</span>
-                              <span className="rounded-full bg-secondary/80 border border-border/40 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
-                                Preferred TON
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                              {detectedExtensions.gram ? (
-                                <span className="text-emerald-400 font-medium">● JS Bridge Injected</span>
+                    {tonTab === "qr" ? (
+                      renderQrPanel({
+                        payload: tonQrPayload,
+                        title: "TON Connect QR code",
+                        text: "Scan with Gram Wallet Mobile or any TON Connect wallet on TON Testnet (-3).",
+                        copyLabel: "TON Connect",
+                        copyButton: "Copy connection URI",
+                        steps: [
+                          "Open Gram Wallet or another TON Connect wallet.",
+                          "Scan this code.",
+                          "Approve the connection on TON Testnet.",
+                        ],
+                      })
+                    ) : (
+                      <>
+                        <div className="hx-w-list">
+                          <WalletRow
+                            leading={renderTile("ton")}
+                            title="Gram Wallet"
+                            status={installedPill(detectedExtensions.gram)}
+                            subtitle={
+                              detectedExtensions.gram ? (
+                                <span className="is-ok">JS bridge injected</span>
                               ) : (
-                                "Official TON Connect Bridge"
-                              )}
-                            </p>
-                          </div>
+                                "Official TON Connect bridge"
+                              )
+                            }
+                            busy={multiWallet.ton.isConnecting}
+                            trailing={
+                              detectedExtensions.gram
+                                ? connectButton("ton", multiWallet.ton.isConnecting)
+                                : externalLink("https://gramwallet.io", "Install")
+                            }
+                          />
                         </div>
 
-                        {detectedExtensions.gram ? (
-                          <Button
-                            size="sm"
-                            disabled={multiWallet.ton.isConnecting}
-                            onClick={() => handleExecuteConnect("ton")}
-                            className="h-8 text-xs font-semibold px-3.5 bg-primary text-primary-foreground hover:bg-primary/90"
-                          >
-                            {multiWallet.ton.isConnecting ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                            ) : null}
-                            Connect
-                          </Button>
-                        ) : (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs font-semibold px-3 border-border/70 hover:bg-secondary/70"
-                          >
-                            <a href="https://gramwallet.io" target="_blank" rel="noopener noreferrer">
-                              Install <ExternalLink className="h-3 w-3 ml-1" />
-                            </a>
-                          </Button>
-                        )}
-                      </div>
-
-                      {/* Tonkeeper */}
-                      <div className="rounded-xl border border-border/40 bg-card/30 p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400 font-bold text-xs">
-                            TK
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-xs font-semibold text-foreground">Tonkeeper</span>
-                            <p className="text-[10px] text-muted-foreground">TON Connect Compatible</p>
-                          </div>
+                        <p className="hx-w-section-label">Other TON Connect wallets</p>
+                        <div className="hx-w-list">
+                          <WalletRow
+                            muted
+                            leading={
+                              <LogoTile size="md" bleed>
+                                <TonkeeperLogo className="" />
+                              </LogoTile>
+                            }
+                            title="Tonkeeper"
+                            subtitle="TON Connect compatible"
+                            trailing={externalLink("https://tonkeeper.com", "Open", "ghost")}
+                          />
+                          <WalletRow
+                            muted
+                            leading={<InitialsTile initials="MW" />}
+                            title="MyTonWallet"
+                            subtitle="TON Connect compatible"
+                            trailing={externalLink("https://mytonwallet.io", "Open", "ghost")}
+                          />
                         </div>
-                        <Button asChild size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground">
-                          <a href="https://tonkeeper.com" target="_blank" rel="noopener noreferrer">
-                            Open <ExternalLink className="h-2.5 w-2.5 ml-1" />
-                          </a>
-                        </Button>
-                      </div>
+                      </>
+                    )}
 
-                      {/* MyTonWallet */}
-                      <div className="rounded-xl border border-border/40 bg-card/30 p-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 font-bold text-xs">
-                            MW
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <span className="text-xs font-semibold text-foreground">MyTonWallet</span>
-                            <p className="text-[10px] text-muted-foreground">TON Connect Compatible</p>
-                          </div>
-                        </div>
-                        <Button asChild size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground">
-                          <a href="https://mytonwallet.io" target="_blank" rel="noopener noreferrer">
-                            Open <ExternalLink className="h-2.5 w-2.5 ml-1" />
-                          </a>
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Pending Connection Banner */}
-                  {multiWallet.ton.isConnecting && (
-                    <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 flex items-center justify-between gap-2.5 text-xs text-primary animate-pulse">
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                        <span>Connecting to TON Testnet... Please approve in Gram Wallet.</span>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => multiWallet.ton.clearError()}
-                        className="h-6 text-[10px] px-2 text-primary hover:bg-primary/20"
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* -------------------- TRON FLOW -------------------- */}
-              {selectedEcoFlow === "tron" && (
-                <div className="space-y-4">
-                  {/* TronLink Card */}
-                  <div className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-[#ff0613]/10 border-[#ff0613]/25">
-                          <TronLinkLogo className="h-5 w-5 object-contain" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs sm:text-sm font-bold text-foreground">TronLink</span>
-                            <span className="rounded-full bg-secondary/80 border border-border/40 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
-                              Preferred TRON
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                            {detectedExtensions.tronLink ? (
-                              <span className="text-emerald-400 font-medium">● Extension Detected</span>
-                            ) : (
-                              "TRON Shasta Testnet"
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      {detectedExtensions.tronLink && (
-                        <Button
-                          size="sm"
-                          disabled={multiWallet.tron.isConnecting}
-                          onClick={() => handleExecuteConnect("tron")}
-                          className="h-8 text-xs font-semibold px-3.5 bg-primary text-primary-foreground hover:bg-primary/90 shrink-0"
-                        >
-                          {multiWallet.tron.isConnecting ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                          ) : null}
-                          Connect
-                        </Button>
+                    {multiWallet.ton.isConnecting &&
+                      pendingNotice(
+                        "Connecting to TON Testnet",
+                        "Approve the request in Gram Wallet.",
+                        () => multiWallet.ton.clearError()
                       )}
-                    </div>
+                  </>
+                )}
 
-                    {/* If TronLink is NOT detected: Detailed Installation Guidance */}
-                    {!detectedExtensions.tronLink && (
-                      <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3.5 space-y-3 text-xs">
-                        <div className="flex items-start gap-2.5">
-                          <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold text-foreground">TronLink wallet not detected</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                              The TronLink browser extension is required to connect to TRON Shasta testnet.
-                            </p>
-                          </div>
-                        </div>
+                {/* ------------------------------ TRON ---------------------------- */}
+                {selectedEcoFlow === "tron" && (
+                  <>
+                    <div className="hx-w-card">
+                      <WalletRow
+                        leading={renderTile("tron")}
+                        title="TronLink"
+                        status={installedPill(detectedExtensions.tronLink)}
+                        subtitle={
+                          detectedExtensions.tronLink ? (
+                            <span className="is-ok">Extension detected</span>
+                          ) : (
+                            "TRON Shasta Testnet"
+                          )
+                        }
+                        busy={multiWallet.tron.isConnecting}
+                        trailing={
+                          detectedExtensions.tronLink
+                            ? connectButton("tron", multiWallet.tron.isConnecting)
+                            : undefined
+                        }
+                      />
 
-                        {/* Step Instructions */}
-                        <div className="rounded-lg bg-background/50 border border-border/40 p-2.5 space-y-1.5 text-[11px] text-muted-foreground">
-                          <p className="font-semibold text-foreground text-xs">Installation steps:</p>
-                          <ol className="list-decimal list-inside space-y-1">
-                            <li>Install TronLink from the official Chrome Web Store.</li>
-                            <li>In TronLink, switch your network node to <strong className="text-foreground">Shasta Testnet</strong>.</li>
-                            <li>Return to HorizonX and click <strong className="text-foreground">Check Again</strong>.</li>
-                          </ol>
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="flex items-center gap-2 pt-1">
-                          <Button
-                            asChild
-                            size="sm"
-                            className="flex-1 h-8 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+                      {!detectedExtensions.tronLink && (
+                        <>
+                          <Notice
+                            tone="danger"
+                            icon={<AlertCircle />}
+                            title="TronLink wallet not detected"
                           >
+                            The TronLink browser extension is required to connect to TRON Shasta testnet.
+                          </Notice>
+                          <ol className="hx-w-steps" aria-label="Installation steps">
+                            <li>
+                              <span>Install TronLink from the official Chrome Web Store.</span>
+                            </li>
+                            <li>
+                              <span>
+                                In TronLink, switch your network node to <strong>Shasta Testnet</strong>.
+                              </span>
+                            </li>
+                            <li>
+                              <span>
+                                Return to HorizonX and select <strong>Check again</strong>.
+                              </span>
+                            </li>
+                          </ol>
+                          <div className="flex flex-wrap items-center gap-2">
                             <a
+                              className="hx-w-btn hx-w-btn-primary"
+                              style={{ flex: "1 1 auto" }}
                               href="https://chromewebstore.google.com/detail/tronlink/ibnejdfjmmkpcnlpebklmnkoeoihofec"
                               target="_blank"
                               rel="noopener noreferrer"
                             >
-                              Install TronLink <ExternalLink className="h-3 w-3 ml-1.5" />
+                              <Download className="h-4 w-4" /> Install TronLink
                             </a>
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={checkExtensions}
-                            className="h-8 text-xs font-semibold px-3 border-border/70 hover:bg-secondary/70 gap-1"
-                          >
-                            <RefreshCw className="h-3 w-3" />
-                            <span>Check Again</span>
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* QR Connection Status Notice */}
-                  <div className="rounded-xl border border-border/40 bg-secondary/20 p-3 flex items-start gap-2.5 text-xs text-muted-foreground">
-                    <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                    <p className="text-[11px] leading-relaxed">
-                      <strong>Note on QR Connections:</strong> QR connection is not supported by TronLink on Shasta Testnet. Please connect using the TronLink browser extension.
-                    </p>
-                  </div>
-
-                  {/* Pending Connection Banner */}
-                  {multiWallet.tron.isConnecting && (
-                    <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 flex items-center justify-between gap-2.5 text-xs text-primary animate-pulse">
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                        <span>Waiting for TronLink approval... Check wallet popup.</span>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => multiWallet.tron.clearError()}
-                        className="h-6 text-[10px] px-2 text-primary hover:bg-primary/20"
-                      >
-                        Cancel
-                      </Button>
+                            <button type="button" className="hx-w-btn hx-w-btn-outline" onClick={checkExtensions}>
+                              <RefreshCw className="h-3.5 w-3.5" /> Check again
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
+
+                    <Notice tone="info" icon={<Info />}>
+                      QR connection is not supported by TronLink on Shasta Testnet. Connect with the TronLink browser
+                      extension.
+                    </Notice>
+
+                    {multiWallet.tron.isConnecting &&
+                      pendingNotice(
+                        "Waiting for TronLink",
+                        "Approve the connection request in the TronLink popup.",
+                        () => multiWallet.tron.clearError()
+                      )}
+                  </>
+                )}
+              </div>
             </div>
           </>
         ) : (
-          /* ========================================================================= */
-          /* SCENARIO 2: 4-Ecosystem Overview & Selection                              */
-          /* ========================================================================= */
           <>
-            {/* Header */}
-            <DialogHeader className="hx-wallet-modal-header text-left">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary shadow-inner">
-                  <Wallet className="h-4.5 w-4.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <DialogTitle className="text-base font-bold tracking-tight text-foreground">
-                    Connect Wallet
-                  </DialogTitle>
-                  <DialogDescription className="text-xs text-muted-foreground truncate">
-                    Independent Web3 Testnet Connections
-                  </DialogDescription>
-                </div>
-              </div>
+            {/* ===================================================================== */}
+            {/* Overview: choose a wallet                                              */}
+            {/* ===================================================================== */}
+            <ModalHeaderBar
+              title="Connect a wallet"
+              description="Pick a network. Each wallet connects on its own testnet."
+              trailing={<ConnectionMeter states={ECOSYSTEM_ORDER.map((id) => multiWallet[id].isConnected)} />}
+              onClose={closeModal}
+            />
 
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="Close modal"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors ml-2"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </DialogHeader>
+            <div className="hx-w-body">
+              <div className="hx-w-view" key="overview">
+                {errorNotice}
 
-            {/* Scrollable Body */}
-            <div className="hx-wallet-modal-body space-y-4">
-              {/* Error Alert */}
-              {connectError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive animate-in fade-in-50"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">Connection failed</p>
-                    <p className="mt-0.5 break-words text-[11px] opacity-90 leading-relaxed">
-                      {connectError}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setConnectError(null)}
-                    aria-label="Dismiss error"
-                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-destructive/70 hover:text-destructive hover:bg-destructive/10 transition-colors"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                <div className="hx-w-list">
+                  {ECOSYSTEM_OPTIONS.map((eco) => {
+                    const state = multiWallet[eco.id];
+                    const isConnected = state.isConnected;
+                    const detected =
+                      eco.id === "solana"
+                        ? detectedExtensions.phantom
+                        : eco.id === "ton"
+                        ? detectedExtensions.gram
+                        : eco.id === "tron"
+                        ? detectedExtensions.tronLink
+                        : null;
+
+                    let status: React.ReactNode;
+                    if (isConnected) {
+                      status = (
+                        <Pill tone="ok" dot>
+                          Connected
+                        </Pill>
+                      );
+                    } else if (eco.id === "evm") {
+                      status = <Pill tone="accent">Recommended</Pill>;
+                    } else if (detected) {
+                      status = (
+                        <Pill tone="ok" dot>
+                          Installed
+                        </Pill>
+                      );
+                    }
+
+                    let subtitle: React.ReactNode;
+                    if (isConnected && state.shortAddress) {
+                      subtitle = (
+                        <>
+                          {eco.name} · <span className="hx-w-mono">{state.shortAddress}</span>
+                        </>
+                      );
+                    } else if (eco.id === "evm") {
+                      subtitle = `${eco.name} · Extension and mobile QR`;
+                    } else if (eco.id === "tron") {
+                      subtitle = `${eco.name} · Needs the browser extension`;
+                    } else {
+                      subtitle = `${eco.name} · QR code available`;
+                    }
+
+                    return (
+                      <WalletRow
+                        key={eco.id}
+                        leading={renderTile(eco.id)}
+                        title={eco.walletName}
+                        status={status}
+                        subtitle={subtitle}
+                        connected={isConnected}
+                        busy={state.isConnecting}
+                        chevron={!isConnected}
+                        onClick={() => {
+                          if (isConnected) {
+                            openModal("WALLET_DETAILS", { ecosystem: eco.id });
+                          } else {
+                            handleSelectEcosystem(eco.id);
+                          }
+                        }}
+                        trailing={
+                          isConnected ? (
+                            <span className="hx-w-btn hx-w-btn-outline hx-w-btn-sm" aria-hidden="true">
+                              Manage
+                            </span>
+                          ) : undefined
+                        }
+                      />
+                    );
+                  })}
                 </div>
-              )}
 
-              {/* 2. Sandbox Demo Mode Card */}
-              <section className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-3.5">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Sparkles className="h-4 w-4" />
+                <section className="hx-w-demo" aria-label="Demo mode">
+                  <span className="hx-w-demo-icon">
+                    <Sparkles className="h-[18px] w-[18px]" />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-xs font-bold text-foreground">
-                        Sandbox Demo Mode
-                      </p>
-                      {isDemoActive && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase bg-amber-500/25 text-amber-400 border border-amber-500/40">
+                  <div className="hx-w-demo-text">
+                    <p className="hx-w-demo-title">
+                      Demo mode
+                      {isDemoActive ? (
+                        <Pill tone="warn" dot pulse>
                           Active
-                        </span>
+                        </Pill>
+                      ) : (
+                        <Pill tone="warn">Simulated</Pill>
                       )}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                    </p>
+                    <p className="hx-w-demo-sub">
                       {isDemoActive
-                        ? "Simulated session active (0x71C9...4e39)"
-                        : "Simulate all 4 testnets without browser extensions"}
+                        ? `${demoShort} · balances are simulated`
+                        : "Explore all four testnets with simulated balances. No wallet needed."}
                     </p>
                   </div>
-                </div>
-
-                {isDemoActive ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={disconnectDemo}
-                    className="h-8 shrink-0 text-xs font-semibold px-3 border-amber-500/40 text-amber-400 hover:bg-amber-500/10 hover:text-amber-300"
-                  >
-                    Disconnect Demo Wallet
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDemoConnect}
-                    className="h-8 shrink-0 text-xs font-semibold px-3 border-primary/30 text-primary hover:bg-primary/10"
-                  >
-                    Try Demo
-                  </Button>
-                )}
-              </section>
-
-              {/* 3. Connected Wallet Summary */}
-              <div className="flex items-center justify-between px-0.5 text-xs">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                  Independent Wallets
-                </span>
-                <div className="flex items-center gap-2">
-                  {isDemoActive && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                      Demo Mode Active
-                    </span>
-                  )}
-                  {multiWallet.connectedCount > 0 ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      {multiWallet.connectedCount} of 4 Connected
-                    </span>
+                  {isDemoActive ? (
+                    <button type="button" className="hx-w-btn hx-w-btn-warn hx-w-btn-sm" onClick={disconnectDemo}>
+                      Disconnect Demo Wallet
+                    </button>
                   ) : (
-                    <span className="rounded-full bg-secondary/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      0 of 4 Connected
-                    </span>
+                    <button type="button" className="hx-w-btn hx-w-btn-warn hx-w-btn-sm" onClick={handleDemoConnect}>
+                      Try demo
+                    </button>
                   )}
-                </div>
-              </div>
+                </section>
 
-              {/* 4. Wallet Connection Cards */}
-              <div className="space-y-2.5">
-                {ECOSYSTEM_OPTIONS.map((eco) => {
-                  const state = multiWallet[eco.id];
-                  const isConnected = state.isConnected;
-
-                  return (
-                    <div
-                      key={eco.id}
-                      className="
-                        group flex items-center justify-between gap-3
-                        rounded-xl border border-border/60 bg-card/50
-                        p-3 sm:p-3.5 transition-all duration-150
-                        hover:border-primary/40 hover:bg-card/90 hover:shadow-md
-                      "
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {/* Official Brand Logo */}
-                        <div
-                          className={`
-                            flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border
-                            ${eco.iconBg} shadow-sm transition-transform group-hover:scale-105
-                          `}
-                        >
-                          {eco.renderIcon({ className: "h-5 w-5 sm:h-6 sm:w-6 object-contain" })}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs sm:text-sm font-bold text-foreground">
-                              {eco.walletName}
-                            </span>
-                            <span className="rounded-full bg-secondary/80 border border-border/40 px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
-                              {eco.badge}
-                            </span>
-                            {isConnected && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-400">
-                                <CheckCircle2 className="h-2.5 w-2.5" /> Connected
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                            {eco.networkName}
-                            {isConnected && state.shortAddress ? ` · ${state.shortAddress}` : ""}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {isConnected ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              closeModal();
-                              openModal("WALLET_DETAILS", { ecosystem: eco.id });
-                            }}
-                            className="h-8 text-xs font-semibold border-border/70 hover:bg-secondary/80"
-                          >
-                            Manage
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => handleSelectEcosystem(eco.id)}
-                            className="h-8 text-xs font-semibold px-3 bg-primary text-primary-foreground hover:bg-primary/90"
-                          >
-                            Connect
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                <p className="hx-w-note">
+                  <ShieldCheck /> Testnets only. Never share your seed phrase.
+                </p>
               </div>
             </div>
           </>

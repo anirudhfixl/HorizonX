@@ -6,7 +6,8 @@ interface WalletIconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * Official MetaMask Fox Brand Logo
+ * MetaMask fox mark. Symmetric, flat-colour construction on the original
+ * 318.6 viewBox so it stays crisp from 16px up to hero sizes.
  */
 export function MetaMaskLogo({ className = 'h-6 w-6', size, ...props }: WalletIconProps) {
   return (
@@ -17,148 +18,30 @@ export function MetaMaskLogo({ className = 'h-6 w-6', size, ...props }: WalletIc
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      data-wallet-icon="metamask"
       {...props}
     >
-      <path
-        d="M274.1 35.5L174.6 109.4 193 65.8z"
-        fill="#E2761B"
-        stroke="#E2761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M44.4 35.5l98.7 74.6-17.6-44.3z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M238.3 206.8l-28.5 43.1 56.4 15.6 16.3-58.3z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M36 207.2l16.3 58.3 56.3-15.6-28.4-43.1z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M103.7 138.2l-15.8 23.9 56.3 2.5-2-40.5z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M214.9 138.2l-38.6-14.1-1.9 40.5 56.3-2.5z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M108.6 249.9l33.8-16.2-29.4-22.9z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M176.2 233.7l33.8 16.2-4.4-39.1z"
-        fill="#E4761B"
-        stroke="#E4761B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M174.6 109.4l99.5-73.9-8.4 83.2-52.5-7.3z"
-        fill="#D7C1B3"
-        stroke="#D7C1B3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M44.4 35.5l98.7 73.9-38.6 2-52.5 7.3z"
-        fill="#D7C1B3"
-        stroke="#D7C1B3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M87.9 162.1l24.7 48.1-24.7-3.4z"
-        fill="#233447"
-        stroke="#233447"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M230.7 162.1l-24.7 44.7 24.7 3.4z"
-        fill="#233447"
-        stroke="#233447"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M112.6 210.2l29.8 45.4-29.8-5.7z"
-        fill="#CD6116"
-        stroke="#CD6116"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M206 210.2l-29.8 39.7 29.8 5.7z"
-        fill="#CD6116"
-        stroke="#CD6116"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M142.4 255.6l16.9 22.8 16.9-22.8-16.9-5.7z"
-        fill="#E4751F"
-        stroke="#E4751F"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M159.3 226.7l-16.9 28.9 16.9 5.7 16.9-5.7z"
-        fill="#F6851B"
-        stroke="#F6851B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M142.4 124.1l-2-40.5-17.6-44.3 36.5 144.5z"
-        fill="#F6851B"
-        stroke="#F6851B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M176.2 124.1l-16.9 59.7 36.5-144.5-17.6 44.3z"
-        fill="#F6851B"
-        stroke="#F6851B"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M142.4 124.1l16.9 59.7 16.9-59.7-16.9-10.4z"
-        fill="#C0AD9E"
-        stroke="#C0AD9E"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M159.3 183.8l-16.9 42.9 16.9 5.7 16.9-5.7z"
-        fill="#161616"
-        stroke="#161616"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <polygon points="80.2,206.8 87.9,162.1 103.7,138.2 142.2,104.1 159.3,113.7 176.4,104.1 214.9,138.2 230.7,162.1 238.4,206.8 210,249.9 159.3,278.4 108.6,249.9" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="44.4,35.5 143.1,110.1 125.6,65.8" fill="#E17726" stroke="#E17726" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="274.2,35.5 175.5,110.1 193,65.8" fill="#E17726" stroke="#E17726" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="44.4,35.5 143.1,109.4 104.5,111.4 52,118.7" fill="#D7C1B3" stroke="#D7C1B3" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="274.2,35.5 175.5,109.4 214.1,111.4 266.6,118.7" fill="#D7C1B3" stroke="#D7C1B3" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="125.6,65.8 193,65.8 176.2,124.1 174.6,164.6 159.3,183.8 144.2,164.6 142.4,124.1" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="36,207.2 52.3,265.5 108.6,249.9 80.2,206.8" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="282.6,207.2 266.3,265.5 210,249.9 238.4,206.8" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="103.7,138.2 87.9,162.1 144.2,164.6 142.2,104.1" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="214.9,138.2 230.7,162.1 174.4,164.6 176.4,104.1" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="87.9,162.1 112.6,210.2 87.9,206.8" fill="#233447" stroke="#233447" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="230.7,162.1 206,210.2 230.7,206.8" fill="#233447" stroke="#233447" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="108.6,249.9 142.4,233.7 113,210.8" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="210,249.9 176.2,233.7 205.6,210.8" fill="#E4761B" stroke="#E4761B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="112.6,210.2 142.4,255.6 112.6,249.9" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="206,210.2 176.2,255.6 206,249.9" fill="#CD6116" stroke="#CD6116" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="142.4,124.1 159.3,113.7 176.2,124.1 159.3,183.8" fill="#C0AD9E" stroke="#C0AD9E" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="159.3,183.8 142.4,226.7 159.3,232.4 176.2,226.7" fill="#161616" stroke="#161616" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="159.3,226.7 142.4,255.6 159.3,261.3 176.2,255.6" fill="#F6851B" stroke="#F6851B" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points="142.4,255.6 159.3,278.4 176.2,255.6 159.3,261.3" fill="#E4751F" stroke="#E4751F" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -44,8 +44,8 @@ export function getAppKitInstance() {
         },
         themeMode: 'dark',
         themeVariables: {
-          '--apkt-accent': '#f59e0b', // HorizonX warm gold / amber
-          '--apkt-color-mix': '#0a0b0e', // HorizonX warm black card surface
+          '--apkt-accent': '#A99AFF', // HorizonX lavender accent
+          '--apkt-color-mix': '#121518', // HorizonX dark card surface
           '--apkt-color-mix-strength': 15,
           '--apkt-border-radius-master': '12px',
           '--apkt-font-family': 'inherit',

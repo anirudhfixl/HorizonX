@@ -32,7 +32,7 @@ export function AppShell() {
       </Suspense>
 
       <main className={`route-main min-w-0 ${isTokenDetailRoute ? "flex-none" : "flex-1"} ${isHomeRoute ? "pt-0" : "pt-[84px] sm:pt-[84px]"} pb-0`}>
-        <div key={pathname} className="route-page-transition">
+        <div key={isTokenDetailRoute ? "token-detail-workspace" : pathname} className="route-page-transition">
           <Suspense
             fallback={
               <div className="route-suspense-fallback" aria-label="Loading page">

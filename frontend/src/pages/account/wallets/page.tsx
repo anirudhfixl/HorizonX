@@ -2,7 +2,7 @@ import React from "react";
 import { AccountSectionNav } from "@/components/account/account-section-nav";
 import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { useMultiWallet, openReownAppKit } from "@/web3";
+import { useMultiWallet } from "@/web3";
 import { useModal } from "@/contexts/modal-context";
 import {
   Wallet,
@@ -218,7 +218,7 @@ export default function AccountWalletsPage() {
                     size="sm"
                     onClick={() => {
                       if (card.id === "evm") {
-                        openReownAppKit("Connect");
+                        openModal("CONNECT_WALLET", { ecosystem: "evm" });
                       } else if (card.id === "ton") {
                         openModal("CONNECT_WALLET", { ecosystem: "ton" });
                       } else if (card.id === "solana") {

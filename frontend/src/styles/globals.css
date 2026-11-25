@@ -4,6 +4,7 @@
 @import "../components/tokens/nexora-token-pages.css";
 @import "../components/market/market.css";
 @import "../components/tokens/tokens.css";
+@import "./wallet-modals.css";
 
 @custom-variant dark (&:is(.dark *));
 
