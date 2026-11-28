@@ -32,6 +32,7 @@ import { recordSubmittedSolanaTransaction } from '@/web3/services/transactions/s
 import { recordSubmittedTonTransaction } from '@/web3/services/transactions/ton-history';
 import { recordSubmittedTronTransaction } from '@/web3/services/transactions/tron-history';
 import { SUPPORTED_TESTNETS } from '@/web3/config/networks';
+import type { SendTransactionResult } from '@/web3/types/transaction.types';
 import type { BlockchainEcosystem } from '@/web3/types/wallet.types';
 
 export function SendTransactionModal() {
@@ -57,7 +58,7 @@ export function SendTransactionModal() {
   const [estimatedFee, setEstimatedFee] = useState<string>('Calculating...');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const [txSuccessResult, setTxSuccessResult] = useState<{ hash: string; explorerUrl: string } | null>(null);
+  const [txSuccessResult, setTxSuccessResult] = useState<SendTransactionResult | null>(null);
 
   const open = isOpen('SEND_TRANSACTION');
 
@@ -133,7 +134,7 @@ export function SendTransactionModal() {
     setIsSubmitting(true);
 
     try {
-      let result: { hash: string; explorerUrl: string };
+      let result: SendTransactionResult;
       const tokenObj = selectedAsset !== 'NATIVE' ? activeWallet.tokens.find((t) => t.symbol === selectedAsset) : undefined;
       const sendParams = {
         recipient: recipient.trim(),
@@ -153,7 +154,7 @@ export function SendTransactionModal() {
           sender: activeWallet.address,
           recipient: sendParams.recipient,
           timestamp: Date.now(),
-          status: 'pending',
+          status: result.status,
           networkName: networkConfig.networkName,
           explorerUrl: result.explorerUrl,
         });
@@ -168,7 +169,7 @@ export function SendTransactionModal() {
           sender: activeWallet.address,
           recipient: sendParams.recipient,
           timestamp: Date.now(),
-          status: 'pending',
+          status: result.status,
           networkName: networkConfig.networkName,
           explorerUrl: result.explorerUrl,
         });
@@ -183,7 +184,7 @@ export function SendTransactionModal() {
           sender: activeWallet.address,
           recipient: sendParams.recipient,
           timestamp: Date.now(),
-          status: 'pending',
+          status: result.status,
           networkName: networkConfig.networkName,
           explorerUrl: result.explorerUrl,
         });
@@ -198,7 +199,7 @@ export function SendTransactionModal() {
           sender: activeWallet.address,
           recipient: sendParams.recipient,
           timestamp: Date.now(),
-          status: 'pending',
+          status: result.status,
           networkName: networkConfig.networkName,
           explorerUrl: result.explorerUrl,
         });

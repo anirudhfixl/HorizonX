@@ -4,15 +4,13 @@ import { TRON_SHASTA_CONFIG } from '../../config/networks';
 import { fetchTronNativeBalance, fetchTronTokenHoldings } from '../../services/balances/tron-balance';
 import { shortenAddress } from '../../utils/address-validation';
 import type { EcosystemWalletState, TokenHolding, WalletConnectionStatus } from '../../types/wallet.types';
+import { TRON_LOCAL_STORAGE_KEY, verifyTronSession, type TronWebRestorationState } from './tron-session';
 
 const TronWalletContext = createContext<EcosystemWalletState | undefined>(undefined);
 
 interface TronLinkWindow {
   request: (args: { method: string; params?: unknown }) => Promise<{ code: number; message?: string }>;
-  tronWeb?: {
-    ready?: boolean;
-    defaultAddress?: { base58: string; hex: string };
-  };
+  tronWeb?: TronWebRestorationState;
 }
 
 export function isTronLinkInstalled(): boolean {
@@ -26,13 +24,11 @@ export function isTronLinkInstalled(): boolean {
 
 function getTronLink(): TronLinkWindow | null {
   if (typeof window === 'undefined') return null;
-  const anyWin = window as unknown as { tronLink?: TronLinkWindow; tronWeb?: { ready?: boolean; defaultAddress?: { base58: string; hex: string } } };
+  const anyWin = window as unknown as { tronLink?: TronLinkWindow; tronWeb?: TronWebRestorationState };
   if (anyWin?.tronLink) return anyWin.tronLink;
   if (anyWin?.tronWeb) return { request: async () => ({ code: 200 }), tronWeb: anyWin.tronWeb };
   return null;
 }
-
-const TRON_LOCAL_STORAGE_KEY = 'horizonx_tron_connected';
 
 export function TronWalletProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
@@ -99,16 +95,23 @@ export function TronWalletProvider({ children }: { children: React.ReactNode }) 
 
     window.addEventListener('message', handleMessage);
 
-    // Restore only if TronLink/TronWeb is actually injected and has an active account
+    // Restore only if TronLink/TronWeb is actually injected, has an active account, AND is on Shasta Testnet
     const tronLink = getTronLink();
-    if (tronLink?.tronWeb?.defaultAddress?.base58) {
-      setAddress(tronLink.tronWeb.defaultAddress.base58);
+    const anyWin = typeof window !== 'undefined' ? (window as unknown as { tronWeb?: TronWebRestorationState }) : null;
+    const activeTronWeb: TronWebRestorationState | undefined = tronLink?.tronWeb ?? anyWin?.tronWeb;
+    const restored = verifyTronSession({
+      ...activeTronWeb,
+      fullNode: activeTronWeb?.fullNode ?? anyWin?.tronWeb?.fullNode,
+    });
+    if (restored.status === 'connected') {
+      setIsUnsupportedNetwork(false);
+      setAddress(restored.address);
+    } else if (restored.status === 'unsupported_network') {
+      setAddress(null);
+      setIsUnsupportedNetwork(true);
+      setError(restored.error);
     } else {
-      try {
-        localStorage.removeItem(TRON_LOCAL_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
+      setAddress(null);
     }
 
     return () => {

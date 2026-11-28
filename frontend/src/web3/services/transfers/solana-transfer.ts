@@ -155,10 +155,28 @@ export async function sendSolanaTransfer(
   // 3. Validate Amount in lamports without floating-point rounding
   const lamports = parseSolAmountToLamports(params.amount);
 
-  // 4. Resolve Phantom provider and RPC connection
+  // 4. Resolve Phantom provider and verify wallet identity
   const phantom = deps?.provider !== undefined ? deps.provider : getPhantomProvider();
   if (!phantom) {
     throw new Error('No Solana wallet (Phantom) found in this browser. Please install Phantom.');
+  }
+
+  if (phantom.publicKey) {
+    const phantomAddr =
+      typeof phantom.publicKey.toBase58 === 'function'
+        ? phantom.publicKey.toBase58()
+        : phantom.publicKey.toString();
+    let phantomPubkey: PublicKey;
+    try {
+      phantomPubkey = new PublicKey(phantomAddr);
+    } catch {
+      throw new Error(`Connected Phantom wallet returned an invalid public key: ${phantomAddr}`);
+    }
+    if (!phantomPubkey.equals(fromPubkey)) {
+      throw new Error(
+        `Connected Phantom wallet (${phantomAddr}) does not match sender address (${fromAddress}). Please reconnect your wallet.`
+      );
+    }
   }
 
   const connection = deps?.connection ?? getDefaultConnection();
@@ -258,7 +276,13 @@ export async function sendSolanaTransfer(
     if (msg.startsWith('Transaction failed on-chain:')) {
       throw new Error(msg);
     }
-    throw new Error(`Solana transaction confirmation failed: ${msg}`);
+    // Broadcast succeeded (signature exists), but confirmation timed out or RPC dropped.
+    // Preserve signature as 'pending' rather than claiming failure or encouraging duplicate sends.
+    return {
+      hash: signature,
+      explorerUrl: SOLANA_DEVNET_CONFIG.explorerTxUrl(signature),
+      status: 'pending',
+    };
   }
 
   return {

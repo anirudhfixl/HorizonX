@@ -6,8 +6,22 @@ import { Loader2, AlertTriangle, Wallet } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Identicon } from "@/components/modals/wallet-ui";
 
-const PRIMARY_ENTRY_LABELS = new Set(["Explore", "Projects", "Tokens", "Launchpad", "Airdrops", "Staking", "Markets", "Partners", "Account"]);
+const PRIMARY_ENTRY_LABELS = new Set([
+  "Explore",
+  "Tokens",
+  "Airdrop",
+  "Staking",
+  "Launchpad",
+  "Project",
+  "Partner",
+  "Account",
 
+  // Backward compatibility
+  "Projects",
+  "Airdrops",
+  "Partners",
+  "Markets",
+]);
 function Chevron({ open = false }: { open?: boolean }) {
   return (
     <svg
@@ -109,7 +123,7 @@ export function TopNav() {
       if (saved === "light" || saved === "dark") {
         requestAnimationFrame(() => setNavTheme(saved));
       }
-    } catch {}
+    } catch { }
   }, []);
 
   // Click-outside and Escape key listener
@@ -147,7 +161,7 @@ export function TopNav() {
       const next = prev === "light" ? "dark" : "light";
       try {
         localStorage.setItem("prominers_nav_theme", next);
-      } catch {}
+      } catch { }
       return next;
     });
   };
@@ -160,205 +174,204 @@ export function TopNav() {
       <nav className="navbar" aria-label="Main navigation">
         {/* Left zone: Brand identity */}
         <div className="nav-zone nav-zone-brand">
-        <Link
-          className="brand"
-          to="/"
-          aria-label="HorizonX home"
-          onClick={closeMenus}
-        >
-          <img src="/prominers-logo.svg" alt="HorizonX" />
-        </Link>
+          <Link
+            className="brand"
+            to="/"
+            aria-label="HorizonX home"
+            onClick={closeMenus}
+          >
+            <img src="/prominers-logo.svg" alt="HorizonX" />
+          </Link>
         </div>
 
         {/* Center zone: primary entry links and secondary dropdowns */}
         <div className="nav-links-zone">
-        <div className={`nav-links ${mobileOpen ? "mobile-open" : ""}`}>
-          {TOP_NAV_ITEMS.map((item) => {
-            const hasChildren = Boolean(item.children && item.children.length > 0);
-            const isMenuOpen = activeMenu === item.label;
-            const isCurrent = item.label === "Tokens"
-              ? pathname.startsWith("/tokens")
-              : item.href ? pathname.startsWith(item.href) : false;
+          <div className={`nav-links ${mobileOpen ? "mobile-open" : ""}`}>
+            {TOP_NAV_ITEMS.map((item) => {
+              const hasChildren = Boolean(item.children && item.children.length > 0);
+              const isMenuOpen = activeMenu === item.label;
+              const isCurrent = item.label === "Tokens"
+                ? pathname.startsWith("/tokens")
+                : item.href ? pathname.startsWith(item.href) : false;
 
-            if (PRIMARY_ENTRY_LABELS.has(item.label)) {
+              if (PRIMARY_ENTRY_LABELS.has(item.label)) {
+                return (
+                  <Link
+                    key={item.label}
+                    className={`nav-link primary-entry ${isCurrent ? "active" : ""}`}
+                    to={item.href || "/"}
+                    onClick={closeMenus}
+                    aria-current={isCurrent ? "page" : undefined}
+                  >
+                    <span>{item.label}</span>
+                    <svg className="primary-entry-arrow" viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M3.25 8h9.5M8.5 3.75 12.75 8 8.5 12.25" />
+                    </svg>
+                  </Link>
+                );
+              }
+
+              if (hasChildren) {
+                return (
+                  <div className="nav-item has-dropdown" key={item.label}>
+                    <button
+                      type="button"
+                      className={`nav-link ${isMenuOpen || isCurrent ? "active" : ""}`}
+                      onClick={() => toggleDropdown(item.label)}
+                      aria-expanded={isMenuOpen}
+                    >
+                      <span>{item.label}</span>
+                      <Chevron open={isMenuOpen} />
+                    </button>
+                    <div
+                      className={`dropdown-panel ${isMenuOpen ? "visible" : ""}`}
+                      role="menu"
+                    >
+                      {item.children!.map((child) => (
+                        <Link
+                          key={child.label}
+                          to={child.href || "/"}
+                          role="menuitem"
+                          onClick={closeMenus}
+                        >
+                          <span className="dropdown-label">{child.label}</span>
+                          {child.description && (
+                            <span className="dropdown-detail">
+                              {child.description}
+                            </span>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <Link
                   key={item.label}
-                  className={`nav-link primary-entry ${isCurrent ? "active" : ""}`}
+                  className={`nav-link ${isCurrent ? "active" : ""}`}
                   to={item.href || "/"}
                   onClick={closeMenus}
-                  aria-current={isCurrent ? "page" : undefined}
                 >
-                  <span>{item.label}</span>
-                  <svg className="primary-entry-arrow" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M3.25 8h9.5M8.5 3.75 12.75 8 8.5 12.25" />
-                  </svg>
+                  {item.label}
                 </Link>
               );
-            }
-
-            if (hasChildren) {
-              return (
-                <div className="nav-item has-dropdown" key={item.label}>
-                  <button
-                    type="button"
-                    className={`nav-link ${isMenuOpen || isCurrent ? "active" : ""}`}
-                    onClick={() => toggleDropdown(item.label)}
-                    aria-expanded={isMenuOpen}
-                  >
-                    <span>{item.label}</span>
-                    <Chevron open={isMenuOpen} />
-                  </button>
-                  <div
-                    className={`dropdown-panel ${isMenuOpen ? "visible" : ""}`}
-                    role="menu"
-                  >
-                    {item.children!.map((child) => (
-                      <Link
-                        key={child.label}
-                        to={child.href || "/"}
-                        role="menuitem"
-                        onClick={closeMenus}
-                      >
-                        <span className="dropdown-label">{child.label}</span>
-                        {child.description && (
-                          <span className="dropdown-detail">
-                            {child.description}
-                          </span>
-                        )}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <Link
-                key={item.label}
-                className={`nav-link ${isCurrent ? "active" : ""}`}
-                to={item.href || "/"}
-                onClick={closeMenus}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </div>
+            })}
+          </div>
         </div>
 
         {/* Right zone: theme toggle and wallet */}
         <div className="nav-zone nav-zone-actions">
-        <div className="nav-actions">
-          {/* Scoped Theme Toggle (36px circular button) */}
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={toggleNavTheme}
-            aria-label={`Switch navbar to ${navTheme === "light" ? "dark" : "light"} mode`}
-            title={`Switch navbar to ${navTheme === "light" ? "dark" : "light"} mode`}
-          >
-            {navTheme === "light" ? (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-              </svg>
-            )}
-          </button>
-
-          {/* Real ProMiners Connect Wallet Control (41px height) */}
-          {mounted ? (!isConnected && isConnecting ? (
+          <div className="nav-actions">
+            {/* Scoped Theme Toggle (36px circular button) */}
             <button
+              className="theme-toggle"
               type="button"
-              className="wallet-btn wallet-btn-loading"
-              disabled
-              aria-label="Connecting wallet"
+              onClick={toggleNavTheme}
+              aria-label={`Switch navbar to ${navTheme === "light" ? "dark" : "light"} mode`}
+              title={`Switch navbar to ${navTheme === "light" ? "dark" : "light"} mode`}
             >
-              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span>Connecting...</span>
-            </button>
-          ) : isUnsupportedNetwork && !displayConnected ? (
-            <button
-              type="button"
-              className="wallet-btn wallet-btn-warning"
-              onClick={() => switchNetwork(11155111)}
-              title="Click to switch to Ethereum Sepolia Testnet"
-            >
-              <AlertTriangle className="h-4 w-4" />
-              <span>Switch to Sepolia</span>
-            </button>
-          ) : displayConnected ? (
-            <button
-              type="button"
-              className={`wallet-btn wallet-btn-connected ${
-                isDemoActive && !isRealConnected
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                  : ""
-              }`}
-              onClick={() =>
-                openModal("WALLET_DETAILS", {
-                  isDemo: isDemoActive && !isRealConnected,
-                })
-              }
-              title={
-                isDemoActive && !isRealConnected
-                  ? "View Demo Sandbox details"
-                  : "View wallet details"
-              }
-            >
-              {isDemoActive && !isRealConnected ? (
-                <>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-400 border border-amber-500/40">
-                    DEMO
-                  </span>
-                  <span className="wallet-balance text-amber-200/90">
-                    {displayBalance} (Simulated)
-                  </span>
-                  <span className="wallet-address text-muted-foreground">
-                    {displayAddress}
-                  </span>
-                </>
+              {navTheme === "light" ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20.2 15.1A8.4 8.4 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z" />
+                </svg>
               ) : (
-                <>
-                  <Identicon seed={displayAddress ?? ""} size={20} />
-                  <span className="wallet-balance">{displayBalance} ETH</span>
-                  <span className="wallet-address">{displayAddress}</span>
-                  {isDemoActive && (
-                    <span
-                      className="ml-1 px-1 rounded text-[8px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                      title="Demo Sandbox is also active in background"
-                    >
-                      DEMO
-                    </span>
-                  )}
-                </>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+                </svg>
               )}
             </button>
-          ) : (
-            <button
-              type="button"
-              className="wallet-btn wallet-btn-connect"
-              onClick={() => openModal("CONNECT_WALLET")}
-            >
-              <Wallet className="h-4 w-4" />
-              <span>Connect Wallet</span>
-            </button>
-          )) : (
-            <button
-              type="button"
-              className="wallet-btn wallet-btn-connect"
-              disabled
-              aria-label="Wallet status loading"
-            >
-              <Wallet className="h-4 w-4" />
-              <span>Connect Wallet</span>
-            </button>
-          )}
-        </div>
+
+            {/* Real ProMiners Connect Wallet Control (41px height) */}
+            {mounted ? (!isConnected && isConnecting ? (
+              <button
+                type="button"
+                className="wallet-btn wallet-btn-loading"
+                disabled
+                aria-label="Connecting wallet"
+              >
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                <span>Connecting...</span>
+              </button>
+            ) : isUnsupportedNetwork && !displayConnected ? (
+              <button
+                type="button"
+                className="wallet-btn wallet-btn-warning"
+                onClick={() => switchNetwork(11155111)}
+                title="Click to switch to Ethereum Sepolia Testnet"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>Switch to Sepolia</span>
+              </button>
+            ) : displayConnected ? (
+              <button
+                type="button"
+                className={`wallet-btn wallet-btn-connected ${isDemoActive && !isRealConnected
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                    : ""
+                  }`}
+                onClick={() =>
+                  openModal("WALLET_DETAILS", {
+                    isDemo: isDemoActive && !isRealConnected,
+                  })
+                }
+                title={
+                  isDemoActive && !isRealConnected
+                    ? "View Demo Sandbox details"
+                    : "View wallet details"
+                }
+              >
+                {isDemoActive && !isRealConnected ? (
+                  <>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-400 border border-amber-500/40">
+                      DEMO
+                    </span>
+                    <span className="wallet-balance text-amber-200/90">
+                      {displayBalance} (Simulated)
+                    </span>
+                    <span className="wallet-address text-muted-foreground">
+                      {displayAddress}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Identicon seed={displayAddress ?? ""} size={20} />
+                    <span className="wallet-balance">{displayBalance} ETH</span>
+                    <span className="wallet-address">{displayAddress}</span>
+                    {isDemoActive && (
+                      <span
+                        className="ml-1 px-1 rounded text-[8px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30"
+                        title="Demo Sandbox is also active in background"
+                      >
+                        DEMO
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="wallet-btn wallet-btn-connect"
+                onClick={() => openModal("CONNECT_WALLET")}
+              >
+                <Wallet className="h-4 w-4" />
+                <span>Connect Wallet</span>
+              </button>
+            )) : (
+              <button
+                type="button"
+                className="wallet-btn wallet-btn-connect"
+                disabled
+                aria-label="Wallet status loading"
+              >
+                <Wallet className="h-4 w-4" />
+                <span>Connect Wallet</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Mobile Menu Toggle Hamburger */}

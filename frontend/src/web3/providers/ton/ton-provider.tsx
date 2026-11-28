@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { TON_CONFIG, TON_TESTNET_CHAIN_ID } from '../../config/ton.config';
 import { TON_TESTNET_CONFIG } from '../../config/networks';
 import { fetchTonNativeBalance, fetchTonTokenHoldings } from '../../services/balances/ton-balance';
@@ -6,10 +6,10 @@ import { shortenAddress, validateAddress } from '../../utils/address-validation'
 import type { EcosystemWalletState, TokenHolding, WalletConnectionStatus } from '../../types/wallet.types';
 import {
   TON_LOCAL_STORAGE_KEY,
+  TonSessionCoordinator,
   clearTonPersistedSession,
   extractTonAccountFromResponse,
   isTonMainnetNetwork,
-  verifyAndRestoreTonSession,
   type GramWalletBridge,
 } from './ton-session';
 
@@ -55,6 +55,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
   const [isLoadingTokens, setIsLoadingTokens] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isUnsupportedNetwork, setIsUnsupportedNetwork] = useState<boolean>(false);
+  const coordinatorRef = useRef<TonSessionCoordinator>(new TonSessionCoordinator());
 
   const isConnected = address !== null;
 
@@ -86,13 +87,13 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
     refreshBalance();
   }, [refreshBalance]);
 
-  // Verified session restoration & bridge event listener
+  // Verified session restoration & bridge event listener (race-safe via generation token)
   useEffect(() => {
-    let cancelled = false;
+    const coordinator = coordinatorRef.current;
+    coordinator.resetForMount();
     const bridge = getGramWalletBridge();
 
-    verifyAndRestoreTonSession(bridge).then((result) => {
-      if (cancelled) return;
+    coordinator.restore(bridge, (result) => {
       if (result.status === 'connected') {
         setIsUnsupportedNetwork(false);
         setAddress(result.address);
@@ -111,6 +112,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
         if (!event || typeof event !== 'object') return;
         const ev = event as { event?: string; payload?: unknown };
         if (ev.event === 'disconnect') {
+          coordinator.nextGeneration();
           setAddress(null);
           setNativeBalance('0.0000');
           setNativeBalanceRaw(null);
@@ -122,6 +124,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
             // ignore
           }
         } else if (ev.event === 'connect') {
+          coordinator.nextGeneration();
           const account = extractTonAccountFromResponse(ev, bridge.account);
           if (account && validateAddress('ton', account.address)) {
             if (isTonMainnetNetwork(account.network)) {
@@ -145,7 +148,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
     }
 
     return () => {
-      cancelled = true;
+      coordinator.dispose();
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       }
@@ -153,6 +156,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const connect = useCallback(async () => {
+    const opGeneration = coordinatorRef.current.nextGeneration();
     setError(null);
     setIsConnecting(true);
     try {
@@ -170,6 +174,10 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
         } else if (bridge.account?.address) {
           // 2. Direct account property if already authorized
           resolvedAccount = extractTonAccountFromResponse(null, bridge.account);
+        }
+
+        if (!coordinatorRef.current.isCurrent(opGeneration)) {
+          return;
         }
 
         if (resolvedAccount && validateAddress('ton', resolvedAccount.address)) {
@@ -207,6 +215,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const disconnect = useCallback(async () => {
+    coordinatorRef.current.nextGeneration();
     setError(null);
     const bridge = getGramWalletBridge();
     try {

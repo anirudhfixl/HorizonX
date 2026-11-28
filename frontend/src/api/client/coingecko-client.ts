@@ -1,12 +1,18 @@
 /**
  * CoinGecko Client for HorizonX Launchpad
- * Queries free public CoinGecko endpoints for Launchpad Categories
+ * Queries CoinGecko public REST v3 endpoints for Launchpad Categories
  * and associated Launchpad Ecosystem Tokens.
- * Features deduplication, in-memory caching (5 min TTL), and graceful error fallbacks.
+ * Features request deduplication, bounded in-memory caching (5 min TTL),
+ * explicit error propagation (never returns hardcoded static fixtures),
+ * and LIVE / CACHED provenance tracking.
  */
 
-import { globalCache } from './cache';
-import { ApiError } from './request';
+import {
+  resolveExternalMarketProvenance,
+  type MarketDataProvenance,
+} from '../../lib/data-provenance';
+import { MemoryCache, globalCache } from './cache';
+import { ApiError, createTimeoutSignal, normalizeError } from './request';
 
 export interface CoinGeckoCategoryRaw {
   id: string;
@@ -24,91 +30,247 @@ export interface CoinGeckoMarketTokenRaw {
   symbol: string;
   name: string;
   image: string;
-  current_price: number;
-  market_cap: number;
-  market_cap_rank: number;
+  current_price: number | null;
+  market_cap: number | null;
+  market_cap_rank: number | null;
   fully_diluted_valuation?: number | null;
-  total_volume: number;
-  high_24h?: number;
-  low_24h?: number;
-  price_change_24h?: number;
-  price_change_percentage_24h?: number;
-  circulating_supply?: number;
-  total_supply?: number;
+  total_volume: number | null;
+  high_24h?: number | null;
+  low_24h?: number | null;
+  price_change_24h?: number | null;
+  price_change_percentage_24h?: number | null;
+  circulating_supply?: number | null;
+  total_supply?: number | null;
   max_supply?: number | null;
-  ath?: number;
+  ath?: number | null;
   last_updated?: string;
 }
 
-export const FALLBACK_LAUNCHPAD_CATEGORIES: CoinGeckoCategoryRaw[] = [
-  { id: 'coinlist-launchpad', name: 'CoinList Launchpad', market_cap: 8200000000, volume_24h: 310000000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'binance-launchpad', name: 'Binance Launchpad', market_cap: 14500000000, volume_24h: 920000000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'dao-maker', name: 'DAO Maker Launchpad', market_cap: 180000000, volume_24h: 12000000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'seedify', name: 'Seedify.fund Launchpad', market_cap: 125000000, volume_24h: 8500000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'polkastarter', name: 'Polkastarter Launchpad', market_cap: 45000000, volume_24h: 2100000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'gamefi', name: 'GameFi.org Launchpad', market_cap: 32000000, volume_24h: 1400000, top_3_coins: ['/images/horizonx-dataset-placeholder.svg'] },
-  { id: 'kucoin-spotlight', name: 'KuCoin Spotlight', market_cap: 1950000000, volume_24h: 88000000 },
-  { id: 'bybit-launchpad', name: 'Bybit Launchpad', market_cap: 4100000000, volume_24h: 240000000 },
-  { id: 'okx-jumpstart', name: 'OKX Jumpstart', market_cap: 3600000000, volume_24h: 195000000 },
-  { id: 'gate-io-startup', name: 'Gate.io Startup', market_cap: 2200000000, volume_24h: 110000000 },
-  { id: 'paid-network', name: 'Ignition by PAID Launchpad', market_cap: 18000000, volume_24h: 750000 },
-  { id: 'enjinstarter', name: 'EnjinStarter Launchpad', market_cap: 9500000, volume_24h: 420000 },
-  { id: 'finceptor', name: 'Finceptor Launchpad', market_cap: 6200000, volume_24h: 290000 },
-  { id: 'spores-network', name: 'Spores Network Launchpad', market_cap: 4100000, volume_24h: 180000 },
-  { id: 'kommunitas', name: 'Kommunitas Launchpad', market_cap: 3800000, volume_24h: 160000 },
-  { id: 'bullperks', name: 'BullPerks Launchpad', market_cap: 2900000, volume_24h: 120000 },
-  { id: 'boba-launchpad', name: 'Boba Launchpad', market_cap: 2500000, volume_24h: 95000 },
-  { id: 'tenset', name: 'Tenset Launchpad', market_cap: 48000000, volume_24h: 1400000 },
-];
+export interface CoinGeckoResult<T> {
+  data: T;
+  provenance: MarketDataProvenance;
+}
 
-export const FALLBACK_LAUNCHPAD_TOKENS: CoinGeckoMarketTokenRaw[] = [
-  { id: 'pump-fun', symbol: 'pump', name: 'Pump.fun', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0038, market_cap: 3800000000, market_cap_rank: 42, total_volume: 450000000, price_change_percentage_24h: 5.4 },
-  { id: 'jupiter-exchange-solana', symbol: 'jup', name: 'Jupiter', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.95, market_cap: 1280000000, market_cap_rank: 68, total_volume: 185000000, price_change_percentage_24h: 2.1 },
-  { id: 'pancakeswap-token', symbol: 'cake', name: 'PancakeSwap', image: '/images/horizonx-dataset-placeholder.svg', current_price: 2.15, market_cap: 580000000, market_cap_rank: 120, total_volume: 72000000, price_change_percentage_24h: -1.2 },
-  { id: 'raydium', symbol: 'ray', name: 'Raydium', image: '/images/horizonx-dataset-placeholder.svg', current_price: 3.42, market_cap: 890000000, market_cap_rank: 95, total_volume: 98000000, price_change_percentage_24h: 4.8 },
-  { id: 'virtual-protocol', symbol: 'virtual', name: 'Virtuals Protocol', image: '/images/horizonx-dataset-placeholder.svg', current_price: 1.12, market_cap: 1120000000, market_cap_rank: 75, total_volume: 140000000, price_change_percentage_24h: 8.7 },
-  { id: 'meteora', symbol: 'met', name: 'Meteora', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.45, market_cap: 220000000, market_cap_rank: 240, total_volume: 34000000, price_change_percentage_24h: -0.8 },
-  { id: 'dao-maker', symbol: 'dao', name: 'DAO Maker', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.48, market_cap: 115000000, market_cap_rank: 390, total_volume: 8500000, price_change_percentage_24h: 1.5 },
-  { id: 'seedify-fund', symbol: 'sfund', name: 'Seedify.fund', image: '/images/horizonx-dataset-placeholder.svg', current_price: 1.82, market_cap: 108000000, market_cap_rank: 410, total_volume: 6200000, price_change_percentage_24h: -2.3 },
-  { id: 'polkastarter', symbol: 'pols', name: 'Polkastarter', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.38, market_cap: 38000000, market_cap_rank: 680, total_volume: 2400000, price_change_percentage_24h: 0.4 },
-  { id: 'gamefi', symbol: 'gafi', name: 'GameFi.org', image: '/images/horizonx-dataset-placeholder.svg', current_price: 2.85, market_cap: 28500000, market_cap_rank: 780, total_volume: 1200000, price_change_percentage_24h: -1.1 },
-  { id: 'bounce-token', symbol: 'auction', name: 'Bounce Token', image: '/images/horizonx-dataset-placeholder.svg', current_price: 14.2, market_cap: 92000000, market_cap_rank: 450, total_volume: 21000000, price_change_percentage_24h: 3.2 },
-  { id: 'paid-network', symbol: 'paid', name: 'PAID Network', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.082, market_cap: 16500000, market_cap_rank: 980, total_volume: 820000, price_change_percentage_24h: 1.1 },
-  { id: 'finceptor', symbol: 'finc', name: 'Finceptor', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.12, market_cap: 6500000, market_cap_rank: 1450, total_volume: 320000, price_change_percentage_24h: 0.9 },
-  { id: 'enjinstarter', symbol: 'ejs', name: 'Enjinstarter', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0032, market_cap: 8900000, market_cap_rank: 1320, total_volume: 410000, price_change_percentage_24h: -0.5 },
-  { id: 'spores-network', symbol: 'spo', name: 'Spores Network', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0008, market_cap: 4200000, market_cap_rank: 1680, total_volume: 180000, price_change_percentage_24h: 2.4 },
-  { id: 'kommunitas', symbol: 'kom', name: 'Kommunitas', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0019, market_cap: 3800000, market_cap_rank: 1720, total_volume: 150000, price_change_percentage_24h: -1.7 },
-  { id: 'poolz-finance', symbol: 'poolx', name: 'Poolz Finance', image: '/images/horizonx-dataset-placeholder.svg', current_price: 1.65, market_cap: 8200000, market_cap_rank: 1380, total_volume: 390000, price_change_percentage_24h: 0.2 },
-  { id: 'bullperks', symbol: 'blp', name: 'BullPerks', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.024, market_cap: 2800000, market_cap_rank: 1890, total_volume: 110000, price_change_percentage_24h: -0.6 },
-  { id: 'tenset', symbol: '10set', name: 'Tenset', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.72, market_cap: 48000000, market_cap_rank: 610, total_volume: 1400000, price_change_percentage_24h: 1.8 },
-  { id: 'decubate', symbol: 'dcb', name: 'Decubate', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.058, market_cap: 21000000, market_cap_rank: 880, total_volume: 680000, price_change_percentage_24h: 3.5 },
-  { id: 'step-app', symbol: 'fitfi', name: 'Step App', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0034, market_cap: 11200000, market_cap_rank: 1220, total_volume: 850000, price_change_percentage_24h: 1.4 },
-  { id: 'apeswap-finance', symbol: 'banana', name: 'ApeSwap', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.012, market_cap: 5400000, market_cap_rank: 1540, total_volume: 240000, price_change_percentage_24h: -0.8 },
-  { id: 'sidus', symbol: 'sidus', name: 'SIDUS', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0041, market_cap: 42000000, market_cap_rank: 640, total_volume: 1900000, price_change_percentage_24h: 2.7 },
-  { id: 'boba-network', symbol: 'boba', name: 'Boba Network', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.18, market_cap: 32000000, market_cap_rank: 740, total_volume: 2200000, price_change_percentage_24h: 3.1 },
-  { id: 'crypto-prophecies', symbol: 'tcp', name: 'The Crypto Prophecies', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.0006, market_cap: 1800000, market_cap_rank: 2100, total_volume: 45000, price_change_percentage_24h: -1.0 },
-  { id: 'chain-guardians', symbol: 'cgg', name: 'Chain Guardians', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.015, market_cap: 2400000, market_cap_rank: 1980, total_volume: 98000, price_change_percentage_24h: 0.5 },
-  { id: 'starter-xyz', symbol: 'start', name: 'Starter', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.08, market_cap: 1200000, market_cap_rank: 2300, total_volume: 38000, price_change_percentage_24h: 1.2 },
-  { id: 'trustswap', symbol: 'swap', name: 'TrustSwap', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.092, market_cap: 9200000, market_cap_rank: 1300, total_volume: 480000, price_change_percentage_24h: -0.3 },
-  { id: 'duckdaodime', symbol: 'ddim', name: 'DuckDaoDime', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.65, market_cap: 710000, market_cap_rank: 2500, total_volume: 21000, price_change_percentage_24h: 0.0 },
-  { id: 'yellow-road', symbol: 'road', name: 'Yellow Road', image: '/images/horizonx-dataset-placeholder.svg', current_price: 0.011, market_cap: 580000, market_cap_rank: 2650, total_volume: 18000, price_change_percentage_24h: 0.4 },
-];
+export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+export interface CoinGeckoClientOptions {
+  baseUrl?: string;
+  apiKey?: string;
+  ttlMs?: number;
+  timeoutMs?: number;
+  cache?: MemoryCache;
+  fetchFn?: FetchLike;
+}
+
+function toFiniteNumberOrNull(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const parsed = Number(val);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function normalizeCategory(raw: unknown): CoinGeckoCategoryRaw | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || !obj.id.trim() || typeof obj.name !== 'string' || !obj.name.trim()) {
+    return null;
+  }
+  return {
+    id: obj.id.trim(),
+    name: obj.name.trim(),
+    market_cap: toFiniteNumberOrNull(obj.market_cap),
+    market_cap_change_24h: toFiniteNumberOrNull(obj.market_cap_change_24h),
+    content: typeof obj.content === 'string' ? obj.content : null,
+    top_3_coins: Array.isArray(obj.top_3_coins)
+      ? obj.top_3_coins.filter((u): u is string => typeof u === 'string' && u.length > 0)
+      : undefined,
+    volume_24h: toFiniteNumberOrNull(obj.volume_24h),
+    updated_at: typeof obj.updated_at === 'string' ? obj.updated_at : undefined,
+  };
+}
+
+function normalizeMarketToken(raw: unknown): CoinGeckoMarketTokenRaw | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.id !== 'string' ||
+    !obj.id.trim() ||
+    typeof obj.symbol !== 'string' ||
+    typeof obj.name !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    id: obj.id.trim(),
+    symbol: obj.symbol.trim(),
+    name: obj.name.trim(),
+    image: typeof obj.image === 'string' ? obj.image : '',
+    current_price: toFiniteNumberOrNull(obj.current_price),
+    market_cap: toFiniteNumberOrNull(obj.market_cap),
+    market_cap_rank: toFiniteNumberOrNull(obj.market_cap_rank),
+    fully_diluted_valuation: toFiniteNumberOrNull(obj.fully_diluted_valuation),
+    total_volume: toFiniteNumberOrNull(obj.total_volume),
+    high_24h: toFiniteNumberOrNull(obj.high_24h),
+    low_24h: toFiniteNumberOrNull(obj.low_24h),
+    price_change_24h: toFiniteNumberOrNull(obj.price_change_24h),
+    price_change_percentage_24h: toFiniteNumberOrNull(obj.price_change_percentage_24h),
+    circulating_supply: toFiniteNumberOrNull(obj.circulating_supply),
+    total_supply: toFiniteNumberOrNull(obj.total_supply),
+    max_supply: toFiniteNumberOrNull(obj.max_supply),
+    ath: toFiniteNumberOrNull(obj.ath),
+    last_updated: typeof obj.last_updated === 'string' ? obj.last_updated : undefined,
+  };
+}
 
 export class CoinGeckoClient {
-  /**
-   * Fetches Launchpad platform categories locally without external API dependencies.
-   */
-  async getLaunchpadCategories(): Promise<CoinGeckoCategoryRaw[]> {
-    return FALLBACK_LAUNCHPAD_CATEGORIES;
+  private readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly ttlMs: number;
+  private readonly timeoutMs: number;
+  private readonly cache: MemoryCache;
+  private readonly fetchFn: FetchLike;
+
+  constructor(options: CoinGeckoClientOptions = {}) {
+    this.baseUrl = (options.baseUrl || 'https://api.coingecko.com/api/v3').replace(/\/+$/, '');
+    this.apiKey = options.apiKey;
+    this.ttlMs = options.ttlMs ?? 300_000; // 5 minutes
+    this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.cache = options.cache ?? globalCache;
+    this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
+  }
+
+  private async requestJson(path: string): Promise<unknown> {
+    const url = `${this.baseUrl}${path}`;
+    const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+    };
+    if (this.apiKey) {
+      headers['x-cg-demo-api-key'] = this.apiKey;
+    }
+
+    try {
+      const response = await this.fetchFn(url, { method: 'GET', headers, signal });
+      if (response.status === 429) {
+        throw new ApiError('CoinGecko API rate limit exceeded (HTTP 429).', 429, 'COINGECKO_RATE_LIMIT');
+      }
+      if (!response.ok) {
+        throw new ApiError(
+          `CoinGecko API returned HTTP ${response.status}`,
+          response.status,
+          'COINGECKO_HTTP_ERROR'
+        );
+      }
+
+      try {
+        return await response.json();
+      } catch {
+        throw new ApiError('CoinGecko API returned malformed JSON.', 502, 'COINGECKO_INVALID_RESPONSE');
+      }
+    } catch (err) {
+      throw normalizeError(err);
+    } finally {
+      cleanup();
+    }
   }
 
   /**
-   * Fetches associated tokens in the launchpad sector ordered by market cap descending locally.
+   * Queries CoinGecko `/coins/categories` and returns launchpad-related categories
+   * with explicit LIVE / CACHED provenance. Throws ApiError on failure.
    */
+  async getLaunchpadCategoriesWithProvenance(): Promise<CoinGeckoResult<CoinGeckoCategoryRaw[]>> {
+    const cacheKey = 'coingecko:launchpad:categories';
+    const result = await this.cache.dedupeWithMeta(
+      cacheKey,
+      async () => {
+        const raw = await this.requestJson('/coins/categories?order=market_cap_desc');
+        if (!Array.isArray(raw)) {
+          throw new ApiError(
+            'CoinGecko categories response is not an array.',
+            502,
+            'COINGECKO_INVALID_RESPONSE'
+          );
+        }
+
+        const normalized = raw
+          .map(normalizeCategory)
+          .filter((item): item is CoinGeckoCategoryRaw => item !== null);
+
+        const launchpadFiltered = normalized.filter(
+          (cat) =>
+            cat.id.toLowerCase().includes('launchpad') ||
+            cat.name.toLowerCase().includes('launchpad') ||
+            cat.id.toLowerCase() === 'gamefi'
+        );
+
+        return launchpadFiltered.length > 0 ? launchpadFiltered : normalized.slice(0, 20);
+      },
+      this.ttlMs
+    );
+
+    return {
+      data: result.data,
+      provenance: resolveExternalMarketProvenance({
+        provider: 'CoinGecko',
+        isFromCache: result.isFromCache,
+        retrievedAt: result.cachedAt,
+        ttlMs: this.ttlMs,
+      }),
+    };
+  }
+
+  async getLaunchpadCategories(): Promise<CoinGeckoCategoryRaw[]> {
+    const res = await this.getLaunchpadCategoriesWithProvenance();
+    return res.data;
+  }
+
+  /**
+   * Queries CoinGecko `/coins/markets?category=launchpad` with explicit LIVE / CACHED provenance.
+   * Throws ApiError on failure (never returns fabricated fallback tokens).
+   */
+  async getLaunchpadTokensWithProvenance(limit = 25): Promise<CoinGeckoResult<CoinGeckoMarketTokenRaw[]>> {
+    const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 100);
+    const cacheKey = `coingecko:launchpad:tokens:${safeLimit}`;
+
+    const result = await this.cache.dedupeWithMeta(
+      cacheKey,
+      async () => {
+        const raw = await this.requestJson(
+          `/coins/markets?vs_currency=usd&category=launchpad&order=market_cap_desc&per_page=${safeLimit}&page=1&sparkline=false`
+        );
+        if (!Array.isArray(raw)) {
+          throw new ApiError(
+            'CoinGecko markets response is not an array.',
+            502,
+            'COINGECKO_INVALID_RESPONSE'
+          );
+        }
+
+        return raw
+          .map(normalizeMarketToken)
+          .filter((item): item is CoinGeckoMarketTokenRaw => item !== null)
+          .slice(0, safeLimit);
+      },
+      this.ttlMs
+    );
+
+    return {
+      data: result.data,
+      provenance: resolveExternalMarketProvenance({
+        provider: 'CoinGecko',
+        isFromCache: result.isFromCache,
+        retrievedAt: result.cachedAt,
+        ttlMs: this.ttlMs,
+      }),
+    };
+  }
+
   async getLaunchpadTokens(limit = 25): Promise<CoinGeckoMarketTokenRaw[]> {
-    return FALLBACK_LAUNCHPAD_TOKENS.slice(0, limit);
+    const res = await this.getLaunchpadTokensWithProvenance(limit);
+    return res.data;
   }
 }
 
 export const coinGeckoClient = new CoinGeckoClient();
-

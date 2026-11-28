@@ -1,8 +1,33 @@
+import { parseUnits } from 'viem';
 import { TRON_SHASTA_CONFIG } from '../../config/networks';
 import { TRON_SHASTA_CHAIN_ID } from '../../config/tron.config';
 import { validateAddress } from '../../utils/address-validation';
 import { validateTestnetNetwork } from '../../utils/network-validation';
 import type { SendTransactionParams, SendTransactionResult } from '../../types/transaction.types';
+
+const POSITIVE_DECIMAL_REGEX = /^\d+(\.\d+)?$/;
+const TRON_DECIMALS = 6;
+
+export function parseTronAmountToSun(amountStr: string): number {
+  const trimmed = amountStr.trim();
+  if (!POSITIVE_DECIMAL_REGEX.test(trimmed)) {
+    throw new Error('Transfer amount must be a valid positive number.');
+  }
+
+  const [, fraction = ''] = trimmed.split('.');
+  if (fraction.length > TRON_DECIMALS) {
+    throw new Error(`TRX amount cannot have more than ${TRON_DECIMALS} decimal places.`);
+  }
+
+  const sunBigInt = parseUnits(trimmed, TRON_DECIMALS);
+  if (sunBigInt <= 0n) {
+    throw new Error('Transfer amount must be greater than zero.');
+  }
+  if (sunBigInt > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error('Transfer amount exceeds maximum safe SUN range.');
+  }
+  return Number(sunBigInt);
+}
 
 const TRON_API_BASE = TRON_SHASTA_CONFIG.rpcUrls[0];
 
@@ -59,13 +84,8 @@ export async function sendTronTransfer(
     throw new Error('Sender and recipient addresses cannot be identical.');
   }
 
-  // 3. Validate Amount
-  const amountNumber = parseFloat(params.amount);
-  if (isNaN(amountNumber) || amountNumber <= 0) {
-    throw new Error('Transfer amount must be greater than zero.');
-  }
-
-  const sunAmount = Math.round(amountNumber * 1e6);
+  // 3. Validate Amount without floating-point precision loss
+  const sunAmount = parseTronAmountToSun(params.amount);
 
   // 4. Request Signature & Broadcast via TronLink / TronWeb
   const tronWeb = getTronWeb();

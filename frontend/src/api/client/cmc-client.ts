@@ -4,26 +4,42 @@
  * Never holds or exposes any API secret keys in the browser bundle.
  */
 
+import {
+  resolveExternalMarketProvenance,
+  type MarketDataProvenance,
+} from '../../lib/data-provenance';
 import { globalCache } from './cache';
-import { ApiError, normalizeError } from './request';
+import { ApiError, createTimeoutSignal, normalizeError } from './request';
 import type { Token } from '../types/token';
-import type { MarketOverview, MarketPair } from '../types/market';
+import type { MarketOverview } from '../types/market';
 
 export interface CmcClientOptions {
   proxyBaseUrl?: string;
   defaultTtlMs?: number;
+  timeoutMs?: number;
+}
+
+export interface CmcProxyEnvelope<T> {
+  data: T;
+  provenance: MarketDataProvenance;
 }
 
 export class CoinMarketCapClient {
   private proxyBaseUrl: string;
   private defaultTtlMs: number;
+  private timeoutMs: number;
 
   constructor(options: CmcClientOptions = {}) {
     this.proxyBaseUrl = options.proxyBaseUrl || '';
     this.defaultTtlMs = options.defaultTtlMs || 30000;
+    this.timeoutMs = options.timeoutMs || 15000;
   }
 
-  private async fetchProxy<T>(action: string, params: Record<string, string | number | undefined> = {}, ttlMs = this.defaultTtlMs): Promise<T> {
+  private async fetchProxyWithMeta<T>(
+    action: string,
+    params: Record<string, string | number | undefined> = {},
+    ttlMs = this.defaultTtlMs
+  ): Promise<CmcProxyEnvelope<T>> {
     const searchParams = new URLSearchParams();
     searchParams.set('action', action);
     for (const [key, value] of Object.entries(params)) {
@@ -35,15 +51,17 @@ export class CoinMarketCapClient {
     const endpoint = `${this.proxyBaseUrl}/api/market?${searchParams.toString()}`;
     const cacheKey = `cmc:client:${action}:${searchParams.toString()}`;
 
-    return globalCache.dedupe(
+    const cacheResult = await globalCache.dedupeWithMeta<{ data: T; isStale?: boolean; fromCache?: boolean }>(
       cacheKey,
       async () => {
+        const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
         try {
           const response = await fetch(endpoint, {
             method: 'GET',
             headers: {
               Accept: 'application/json',
             },
+            signal,
           });
 
           if (!response.ok && response.status !== 200) {
@@ -66,27 +84,66 @@ export class CoinMarketCapClient {
             );
           }
 
-          return payload.data as T;
+          return {
+            data: payload.data as T,
+            isStale: Boolean(payload.isStale),
+            fromCache: Boolean(payload.fromCache),
+          };
         } catch (err) {
           throw normalizeError(err);
+        } finally {
+          cleanup();
         }
       },
       ttlMs
     );
+
+    return {
+      data: cacheResult.data.data,
+      provenance: resolveExternalMarketProvenance({
+        provider: 'CoinMarketCap',
+        isFromCache: cacheResult.isFromCache || Boolean(cacheResult.data.fromCache),
+        isStale: Boolean(cacheResult.data.isStale),
+        retrievedAt: cacheResult.cachedAt,
+        ttlMs,
+      }),
+    };
+  }
+
+  private async fetchProxy<T>(
+    action: string,
+    params: Record<string, string | number | undefined> = {},
+    ttlMs = this.defaultTtlMs
+  ): Promise<T> {
+    const res = await this.fetchProxyWithMeta<T>(action, params, ttlMs);
+    return res.data;
   }
 
   /**
    * Check if CoinMarketCap API is configured on server
    */
   async getStatus(): Promise<{ configured: boolean; provider: string }> {
+    const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
     try {
-      const response = await fetch(`${this.proxyBaseUrl}/api/market?action=status`);
+      const response = await fetch(`${this.proxyBaseUrl}/api/market?action=status`, { signal });
       if (!response.ok) return { configured: false, provider: 'CoinMarketCap' };
       const payload = await response.json();
       return { configured: Boolean(payload.configured), provider: payload.provider || 'CoinMarketCap' };
     } catch {
       return { configured: false, provider: 'CoinMarketCap' };
+    } finally {
+      cleanup();
     }
+  }
+
+  async getOverviewWithProvenance(): Promise<CmcProxyEnvelope<MarketOverview>> {
+    return this.fetchProxyWithMeta<MarketOverview>('overview', {}, 60000);
+  }
+
+  async getListingsWithProvenance(
+    options: { start?: number; limit?: number; sort?: string; sortDir?: string } = {}
+  ): Promise<CmcProxyEnvelope<Token[]>> {
+    return this.fetchProxyWithMeta<Token[]>('listings', options, 30000);
   }
 
   /**

@@ -63,9 +63,8 @@ function FeatureRow({
     minWidth: 0,
     width: "100%",
     alignItems: "center",
-    transform: label === "Markets" || label === "Community" ? "translateY(-8px)" : undefined,
     justifyContent: side === "right" ? "flex-end" : "flex-start",
-    gap: "14px",
+    gap: "10px",
     color: "#f5f6ff",
     fontFamily: "inherit",
   };
@@ -73,9 +72,9 @@ function FeatureRow({
     position: "relative",
     zIndex: 2,
     display: "grid",
-    width: "42px",
-    height: "42px",
-    flex: "0 0 42px",
+    width: "64px",
+    height: "65px",
+    flex: "0 0 60px",
     placeItems: "center",
     color,
     border: `1px solid ${color}`,
@@ -177,10 +176,10 @@ export function GoogleGeminiEffect({
           position: "absolute",
           zIndex: 12,
           top: "calc(5.8rem + 4.45vw)",
-          left: "clamp(1.5rem, 4.1vw, 4.5rem)",
+          left: "clamp(2rem, 4.5vw, 5rem)",
           display: "grid",
-          gap: "calc(5.17vw - 42px)",
-          width: "clamp(230px, 20.5vw, 300px)",
+          gap: "clamp(1.25rem, 2.4vw, 2.8rem)",
+          width: "clamp(210px, 18vw, 270px)",
         }}
       >
         {leftFeatures.map((feature) => (
@@ -202,10 +201,10 @@ export function GoogleGeminiEffect({
           position: "absolute",
           zIndex: 12,
           top: "calc(5.8rem + 4.45vw)",
-          right: "clamp(1.5rem, 4.1vw, 4.5rem)",
+          right: "clamp(2rem, 4.5vw, 5rem)",
           display: "grid",
-          gap: "calc(5.17vw - 42px)",
-          width: "clamp(230px, 20.5vw, 300px)",
+          gap: "clamp(1.25rem, 2.4vw, 2.8rem)",
+          width: "clamp(210px, 18vw, 270px)",
         }}
       >
         {rightFeatures.map((feature) => (

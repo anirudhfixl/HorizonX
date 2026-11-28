@@ -1,7 +1,8 @@
 import { useAsyncQuery } from './use-async-query';
 import { launchpadService } from '../services/launchpad/launchpad.service';
-import { coinGeckoClient, CoinGeckoCategoryRaw } from '../client/coingecko-client';
-import { geckoTerminalClient, FormattedDEXPool } from '../client/geckoterminal-client';
+import { coinGeckoClient } from '../client/coingecko-client';
+import { geckoTerminalClient } from '../client/geckoterminal-client';
+import { createMarketProvenance } from '../../lib/data-provenance';
 import type {
   Presale,
   FairLaunch,
@@ -131,15 +132,23 @@ export function useFairLaunch(id: string | undefined) {
 export function useLaunchpadCategories() {
   const query = useAsyncQuery(
     async () => {
-      const cats = await coinGeckoClient.getLaunchpadCategories();
-      return cats;
+      return coinGeckoClient.getLaunchpadCategoriesWithProvenance();
     },
     []
   );
 
+  const provenance =
+    query.data?.provenance ??
+    createMarketProvenance({
+      status: 'UNAVAILABLE',
+      provider: 'CoinGecko',
+      errorMessage: query.error?.message,
+    });
+
   return {
-    categories: query.data ?? [],
-    data: query.data ?? [],
+    categories: query.data?.data ?? [],
+    data: query.data?.data ?? [],
+    provenance,
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
@@ -147,18 +156,26 @@ export function useLaunchpadCategories() {
   };
 }
 
-export function useNewPools(page = 1) {
+export function useNewPools(page = 1, network?: string) {
   const query = useAsyncQuery(
     async () => {
-      const pools = await geckoTerminalClient.getNewPools(page);
-      return pools;
+      return geckoTerminalClient.getNewPoolsWithProvenance(page, network);
     },
-    [page]
+    [page, network]
   );
 
+  const provenance =
+    query.data?.provenance ??
+    createMarketProvenance({
+      status: 'UNAVAILABLE',
+      provider: 'GeckoTerminal',
+      errorMessage: query.error?.message,
+    });
+
   return {
-    pools: query.data ?? [],
-    data: query.data ?? [],
+    pools: query.data?.data ?? [],
+    data: query.data?.data ?? [],
+    provenance,
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,

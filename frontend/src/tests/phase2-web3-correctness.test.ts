@@ -225,6 +225,9 @@ async function runErc20Tests() {
   let lastEthRequest: { method: string; params?: unknown[] } | null = null;
   const mockEthereum: Eip1193Provider = {
     request: async (args) => {
+      if (args.method === 'eth_chainId') {
+        return '0xaa36a7'; // Sepolia (11155111)
+      }
       lastEthRequest = args;
       return mockTxHash;
     },

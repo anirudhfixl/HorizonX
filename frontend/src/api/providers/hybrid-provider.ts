@@ -273,9 +273,9 @@ class HybridMarketProvider implements IMarketProvider {
         price: token.price ?? 0,
         priceChange24h: token.priceChange24h ?? 0,
         volume24h: token.volume24h ?? 0,
-        liquidity: (token.marketCap ?? 0) * 0.05,
-        high24h: (token.price ?? 0) * 1.05,
-        low24h: (token.price ?? 0) * 0.95,
+        liquidity: token.market?.liquidity ?? 0,
+        high24h: undefined,
+        low24h: undefined,
         category: token.category,
         network: token.network,
       }));

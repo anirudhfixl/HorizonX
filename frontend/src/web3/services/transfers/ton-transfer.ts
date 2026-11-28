@@ -1,8 +1,30 @@
+import { parseUnits } from 'viem';
 import { TON_TESTNET_CONFIG } from '../../config/networks';
 import { TON_TESTNET_CHAIN_ID } from '../../config/ton.config';
 import { validateAddress } from '../../utils/address-validation';
 import { validateTestnetNetwork } from '../../utils/network-validation';
 import type { SendTransactionParams, SendTransactionResult } from '../../types/transaction.types';
+
+const POSITIVE_DECIMAL_REGEX = /^\d+(\.\d+)?$/;
+const TON_DECIMALS = 9;
+
+export function parseTonAmountToNano(amountStr: string): bigint {
+  const trimmed = amountStr.trim();
+  if (!POSITIVE_DECIMAL_REGEX.test(trimmed)) {
+    throw new Error('Transfer amount must be a valid positive number.');
+  }
+
+  const [, fraction = ''] = trimmed.split('.');
+  if (fraction.length > TON_DECIMALS) {
+    throw new Error(`TON amount cannot have more than ${TON_DECIMALS} decimal places.`);
+  }
+
+  const nanoTon = parseUnits(trimmed, TON_DECIMALS);
+  if (nanoTon <= 0n) {
+    throw new Error('Transfer amount must be greater than zero.');
+  }
+  return nanoTon;
+}
 
 export async function estimateTonTransferFee(): Promise<{ feeNano: bigint; estimatedFeeTon: string }> {
   // Standard TON testnet transfer fee estimate
@@ -45,13 +67,8 @@ export async function sendTonTransfer(
     throw new Error('Sender and recipient addresses cannot be identical.');
   }
 
-  // 3. Validate Amount
-  const amountNumber = parseFloat(params.amount);
-  if (isNaN(amountNumber) || amountNumber <= 0) {
-    throw new Error('Transfer amount must be greater than zero.');
-  }
-
-  const nanoTon = BigInt(Math.round(amountNumber * 1e9));
+  // 3. Validate Amount without floating-point precision loss
+  const nanoTon = parseTonAmountToNano(params.amount);
 
   // 4. Request Signature & Broadcast via TON Connect
   if (!tonConnectSender) {

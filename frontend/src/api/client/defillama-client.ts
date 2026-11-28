@@ -5,8 +5,13 @@
  * Includes in-memory caching, deduplication, and resilient fallback handling.
  */
 
+import {
+  createMarketProvenance,
+  resolveExternalMarketProvenance,
+  type MarketDataProvenance,
+} from '../../lib/data-provenance';
 import { globalCache } from './cache';
-import { ApiError, normalizeError } from './request';
+import { ApiError, createTimeoutSignal } from './request';
 
 export interface DefiLlamaProtocolRaw {
   id: string;
@@ -75,39 +80,75 @@ export class DefiLlamaClient {
   private protocolDetailBase = 'https://api.llama.fi/protocol';
   private yieldsUrl = 'https://yields.llama.fi/pools';
   private airdropRegistryUrl = 'https://raw.githubusercontent.com/DefiLlama/airdrop-checker/master/airdrop-config.json';
+  private timeoutMs = 15000;
+
+  private async fetchJsonWithTimeout(url: string): Promise<Response> {
+    const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
+    try {
+      return await fetch(url, {
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+    } finally {
+      cleanup();
+    }
+  }
 
   /**
-   * Fetches top protocols ordered by TVL descending.
+   * Fetches top protocols ordered by TVL descending with explicit provenance.
    */
-  async getProtocols(limit = 100): Promise<DefiLlamaProtocolRaw[]> {
+  async getProtocolsWithProvenance(limit = 100): Promise<{
+    data: DefiLlamaProtocolRaw[];
+    provenance: MarketDataProvenance;
+  }> {
     const cacheKey = `defillama:protocols:limit:${limit}`;
-    return globalCache.dedupe(
-      cacheKey,
-      async () => {
-        try {
-          const res = await fetch(this.protocolsUrl, {
-            headers: { Accept: 'application/json' },
-          });
-          if (!res.ok) {
-            throw new ApiError(`DefiLlama returned HTTP ${res.status}`, res.status, 'DEFILLAMA_HTTP_ERROR');
+    try {
+      const res = await globalCache.dedupeWithMeta(
+        cacheKey,
+        async () => {
+          const response = await this.fetchJsonWithTimeout(this.protocolsUrl);
+          if (!response.ok) {
+            throw new ApiError(`DefiLlama returned HTTP ${response.status}`, response.status, 'DEFILLAMA_HTTP_ERROR');
           }
-          const list: DefiLlamaProtocolRaw[] = await res.json();
-          if (!Array.isArray(list)) return [];
+          const list: DefiLlamaProtocolRaw[] = await response.json();
+          if (!Array.isArray(list)) {
+            throw new ApiError('DefiLlama protocols response is not an array', 502, 'DEFILLAMA_INVALID_RESPONSE');
+          }
 
-          // Filter out CEXs and zero/negative TVL entries
-          const valid = list
+          return list
             .filter((p) => p.category !== 'CEX' && (p.tvl ?? 0) > 0)
             .sort((a, b) => (b.tvl ?? 0) - (a.tvl ?? 0))
             .slice(0, limit);
+        },
+        300000
+      );
 
-          return valid;
-        } catch (err) {
-          console.warn('[DefiLlamaClient] Could not fetch protocols:', (err as Error).message);
-          return [];
-        }
-      },
-      300000 // 5 minutes TTL
-    );
+      return {
+        data: res.data,
+        provenance: resolveExternalMarketProvenance({
+          provider: 'DefiLlama',
+          isFromCache: res.isFromCache,
+          retrievedAt: res.cachedAt,
+          ttlMs: 300000,
+        }),
+      };
+    } catch (err) {
+      const msg = (err as Error).message;
+      console.warn('[DefiLlamaClient] Could not fetch protocols:', msg);
+      return {
+        data: [],
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'DefiLlama',
+          errorMessage: msg,
+        }),
+      };
+    }
+  }
+
+  async getProtocols(limit = 100): Promise<DefiLlamaProtocolRaw[]> {
+    const res = await this.getProtocolsWithProvenance(limit);
+    return res.data;
   }
 
   /**
@@ -120,9 +161,7 @@ export class DefiLlamaClient {
       cacheKey,
       async () => {
         try {
-          const res = await fetch(`${this.protocolDetailBase}/${clean}`, {
-            headers: { Accept: 'application/json' },
-          });
+          const res = await this.fetchJsonWithTimeout(`${this.protocolDetailBase}/${encodeURIComponent(clean)}`);
           if (res.status === 404) return null;
           if (!res.ok) {
             throw new ApiError(`DefiLlama returned HTTP ${res.status}`, res.status, 'DEFILLAMA_HTTP_ERROR');
@@ -139,38 +178,61 @@ export class DefiLlamaClient {
   }
 
   /**
-   * Fetches real yield pools ordered by TVL descending.
+   * Fetches real yield pools ordered by TVL descending with explicit provenance.
    */
-  async getYieldPools(limit = 100): Promise<DefiLlamaYieldPoolRaw[]> {
+  async getYieldPoolsWithProvenance(limit = 100): Promise<{
+    data: DefiLlamaYieldPoolRaw[];
+    provenance: MarketDataProvenance;
+  }> {
     const cacheKey = `defillama:yields:limit:${limit}`;
-    return globalCache.dedupe(
-      cacheKey,
-      async () => {
-        try {
-          const res = await fetch(this.yieldsUrl, {
-            headers: { Accept: 'application/json' },
-          });
-          if (!res.ok) {
-            throw new ApiError(`DefiLlama returned HTTP ${res.status}`, res.status, 'DEFILLAMA_HTTP_ERROR');
+    try {
+      const res = await globalCache.dedupeWithMeta(
+        cacheKey,
+        async () => {
+          const response = await this.fetchJsonWithTimeout(this.yieldsUrl);
+          if (!response.ok) {
+            throw new ApiError(`DefiLlama returned HTTP ${response.status}`, response.status, 'DEFILLAMA_HTTP_ERROR');
           }
-          const payload = await res.json();
+          const payload = await response.json();
           const list: DefiLlamaYieldPoolRaw[] = payload.data || [];
-          if (!Array.isArray(list)) return [];
+          if (!Array.isArray(list)) {
+            throw new ApiError('DefiLlama yields response is not an array', 502, 'DEFILLAMA_INVALID_RESPONSE');
+          }
 
-          // Filter out pools with TVL < $1M or APY <= 0
-          const valid = list
+          return list
             .filter((p) => (p.tvlUsd ?? 0) >= 1000000 && (p.apy ?? 0) > 0 && (p.apy ?? 0) < 500)
             .sort((a, b) => (b.tvlUsd ?? 0) - (a.tvlUsd ?? 0))
             .slice(0, limit);
+        },
+        300000
+      );
 
-          return valid;
-        } catch (err) {
-          console.warn('[DefiLlamaClient] Could not fetch yields:', (err as Error).message);
-          return [];
-        }
-      },
-      300000 // 5 minutes TTL
-    );
+      return {
+        data: res.data,
+        provenance: resolveExternalMarketProvenance({
+          provider: 'DefiLlama Yields',
+          isFromCache: res.isFromCache,
+          retrievedAt: res.cachedAt,
+          ttlMs: 300000,
+        }),
+      };
+    } catch (err) {
+      const msg = (err as Error).message;
+      console.warn('[DefiLlamaClient] Could not fetch yields:', msg);
+      return {
+        data: [],
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'DefiLlama Yields',
+          errorMessage: msg,
+        }),
+      };
+    }
+  }
+
+  async getYieldPools(limit = 100): Promise<DefiLlamaYieldPoolRaw[]> {
+    const res = await this.getYieldPoolsWithProvenance(limit);
+    return res.data;
   }
 
   /**
@@ -191,9 +253,7 @@ export class DefiLlamaClient {
       cacheKey,
       async () => {
         try {
-          const res = await fetch(this.airdropRegistryUrl, {
-            headers: { Accept: 'application/json' },
-          });
+          const res = await this.fetchJsonWithTimeout(this.airdropRegistryUrl);
           if (!res.ok) {
             throw new ApiError(`DefiLlama airdrop registry HTTP ${res.status}`, res.status, 'DEFILLAMA_AIRDROP_ERROR');
           }
@@ -217,9 +277,7 @@ export class DefiLlamaClient {
       cacheKey,
       async () => {
         try {
-          const res = await fetch(this.protocolsUrl, {
-            headers: { Accept: 'application/json' },
-          });
+          const res = await this.fetchJsonWithTimeout(this.protocolsUrl);
           if (!res.ok) {
             throw new ApiError(`DefiLlama returned HTTP ${res.status}`, res.status, 'DEFILLAMA_HTTP_ERROR');
           }

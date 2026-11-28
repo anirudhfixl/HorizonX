@@ -10,16 +10,12 @@ export interface NavItem {
   badge?: string;
 }
 
+
 export const TOP_NAV_ITEMS: NavItem[] = [
   {
     label: "Explore",
     href: "/explore",
     description: "Discover the HorizonX ecosystem",
-  },
-  {
-    label: "Projects",
-    href: "/projects",
-    description: "Project directory and management",
   },
   {
     label: "Tokens",
@@ -34,12 +30,7 @@ export const TOP_NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: "Launchpad",
-    href: "/launchpad",
-    description: "Presales and fair launch management",
-  },
-  {
-    label: "Airdrops",
+    label: "Airdrop",
     href: "/airdrops",
     description: "Airdrop campaigns and claims",
   },
@@ -49,7 +40,17 @@ export const TOP_NAV_ITEMS: NavItem[] = [
     description: "Staking pools and positions",
   },
   {
-    label: "Partners",
+    label: "Launchpad",
+    href: "/launchpad",
+    description: "Presales and fair launch management",
+  },
+  {
+    label: "Project",
+    href: "/projects",
+    description: "Project directory and management",
+  },
+  {
+    label: "Partner",
     href: "/partners",
     description: "Partner and referral portal",
   },
@@ -59,6 +60,7 @@ export const TOP_NAV_ITEMS: NavItem[] = [
     description: "Profile and account settings",
   },
 ];
+
 
 export const CREATE_ITEMS: NavItem[] = [
   { label: "Create Token", href: "/tokens/create" },

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { useNewPools } from "@/api/hooks/use-launchpad";
 import { FormattedDEXPool } from "@/api/client/geckoterminal-client";
-import { ProvenanceBadge } from "@/components/shared/provenance-badge";
+import { ProvenanceBadge, MarketProvenanceBadge } from "@/components/shared/provenance-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,8 +40,8 @@ export function formatTimeAgo(isoString: string): string {
   }
 }
 
-export function formatDollar(val?: number): string {
-  if (val === undefined || val === null || isNaN(val)) return "$0";
+export function formatDollar(val?: number | null): string {
+  if (val === undefined || val === null || isNaN(val)) return "—";
   if (val >= 1e9) return `$${(val / 1e9).toFixed(2)}B`;
   if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`;
   if (val >= 1e3) return `$${(val / 1e3).toFixed(2)}K`;
@@ -51,7 +51,7 @@ export function formatDollar(val?: number): string {
 }
 
 export function NewPoolsDirectory() {
-  const { pools = [], isLoading, isError, refetch } = useNewPools(1);
+  const { pools = [], provenance, isLoading, isError, refetch } = useNewPools(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [networkFilter, setNetworkFilter] = useState("all");
   const [dexFilter, setDexFilter] = useState("all");
@@ -114,9 +114,12 @@ export function NewPoolsDirectory() {
     <div className="space-y-6">
       {/* 1. Architecture & Risk Disclosure Notice */}
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 backdrop-blur-sm space-y-2">
-        <div className="flex items-center gap-2 text-xs font-semibold text-amber-400">
-          <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>Live DEX New Pools Stream Notice (GeckoTerminal Real-Time Feed)</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-400">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>Live DEX New Pools Stream Notice (GeckoTerminal Real-Time Feed)</span>
+          </div>
+          <MarketProvenanceBadge provenance={provenance} />
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
           These newly deployed liquidity pools are streamed live from on-chain decentralized exchanges (e.g.
@@ -155,7 +158,9 @@ export function NewPoolsDirectory() {
             <span>Sampled Reserve</span>
             <TrendingUp className="h-4 w-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold font-mono text-emerald-400">{formatDollar(totalReserve)}</div>
+          <div className="text-2xl font-bold font-mono text-emerald-400">
+            {pools.length > 0 ? formatDollar(totalReserve) : "—"}
+          </div>
           <p className="text-[11px] text-muted-foreground">Total pooled liquidity USD</p>
         </div>
 
@@ -164,7 +169,9 @@ export function NewPoolsDirectory() {
             <span>24h Pool Volume</span>
             <TrendingUp className="h-4 w-4 text-primary" />
           </div>
-          <div className="text-2xl font-bold font-mono text-primary">{formatDollar(totalVolume)}</div>
+          <div className="text-2xl font-bold font-mono text-primary">
+            {pools.length > 0 ? formatDollar(totalVolume) : "—"}
+          </div>
           <p className="text-[11px] text-muted-foreground">Initial DEX volume</p>
         </div>
       </div>
@@ -333,7 +340,7 @@ export function NewPoolsDirectory() {
                     <span className="text-lg font-mono font-bold text-foreground">
                       {formatDollar(pool.priceUsd)}
                     </span>
-                    {pool.priceChange24h !== undefined && pool.priceChange24h !== 0 && (
+                    {pool.priceChange24h != null && pool.priceChange24h !== 0 && (
                       <span
                         className={`text-xs font-mono font-medium flex items-center gap-0.5 ${
                           pool.priceChange24h >= 0 ? "text-emerald-400" : "text-rose-400"

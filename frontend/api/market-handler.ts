@@ -93,6 +93,7 @@ async function fetchFromCmc(
         'X-CMC_PRO_API_KEY': apiKey,
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(15000),
     });
 
     if (response.status === 429) {
@@ -399,8 +400,10 @@ export async function handleMarketRequest(req: any, res: any) {
             source: 'CoinMarketCap',
             data: cached.data,
             fromCache: true,
+            isStale: false,
           }, {
             'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+            'X-Cache-Status': 'CACHED',
           });
         }
 

@@ -49,6 +49,48 @@ function getInjectedEthereum(): Eip1193Provider | null {
   return win.ethereum ?? null;
 }
 
+function parseProviderChainId(rawChainId: unknown): number {
+  if (typeof rawChainId === 'number' && Number.isInteger(rawChainId) && rawChainId > 0) {
+    return rawChainId;
+  }
+  if (typeof rawChainId === 'string' && rawChainId.trim().length > 0) {
+    const trimmed = rawChainId.trim();
+    const parsed = trimmed.startsWith('0x') || trimmed.startsWith('0X')
+      ? Number.parseInt(trimmed, 16)
+      : Number(trimmed);
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  throw new Error(`Invalid chain ID returned by Ethereum wallet provider: ${String(rawChainId)}`);
+}
+
+/**
+ * Queries the injected EIP-1193 provider directly for `eth_chainId` so we never
+ * rely solely on potentially stale React/wagmi state before signing.
+ */
+export async function verifyInjectedEvmChain(
+  ethereum: Eip1193Provider,
+  expectedChainId: number = SEPOLIA_CHAIN_ID
+): Promise<number> {
+  let rawChainId: unknown;
+  try {
+    rawChainId = await ethereum.request({ method: 'eth_chainId' });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`Failed to verify active chain from Ethereum wallet provider: ${msg}`);
+  }
+
+  const activeChainId = parseProviderChainId(rawChainId);
+  validateTestnetNetwork('evm', activeChainId);
+  if (activeChainId !== expectedChainId) {
+    throw new Error(
+      `Wallet chain mismatch: expected Sepolia (${expectedChainId}), but injected provider is on chain ${activeChainId}. Please switch to Sepolia.`
+    );
+  }
+  return activeChainId;
+}
+
 function validateAndParseTokenAmount(amountStr: string, decimals: number): bigint {
   const trimmed = amountStr.trim();
   if (!POSITIVE_DECIMAL_REGEX.test(trimmed)) {
@@ -174,6 +216,9 @@ export async function sendEvmTransfer(
   let txHash: unknown;
 
   if (!params.tokenAddress) {
+    // Verify live provider chain immediately before native ETH submission
+    await verifyInjectedEvmChain(ethereum, SEPOLIA_CHAIN_ID);
+
     // Native ETH Transfer (18 decimals)
     const nativeWei = validateAndParseTokenAmount(params.amount, 18);
     const valueHex = `0x${nativeWei.toString(16)}`;
@@ -188,6 +233,9 @@ export async function sendEvmTransfer(
       ],
     });
   } else {
+    // Verify live provider chain before querying Sepolia token decimals
+    await verifyInjectedEvmChain(ethereum, SEPOLIA_CHAIN_ID);
+
     // ERC-20 Token Transfer — fetch actual on-chain decimals from token contract
     const decimals = await getErc20TokenDecimals(params.tokenAddress, client);
     const tokenAmountBaseUnits = validateAndParseTokenAmount(params.amount, decimals);
@@ -197,6 +245,9 @@ export async function sendEvmTransfer(
       functionName: 'transfer',
       args: [params.recipient.trim() as `0x${string}`, tokenAmountBaseUnits],
     });
+
+    // Re-verify live provider chain immediately before submission to prevent TOCTOU chain switch
+    await verifyInjectedEvmChain(ethereum, SEPOLIA_CHAIN_ID);
 
     txHash = await ethereum.request({
       method: 'eth_sendTransaction',

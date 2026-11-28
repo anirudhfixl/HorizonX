@@ -89,6 +89,7 @@ async function fetchFromCryptoRank(
         'X-Api-Key': apiKey,
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(15000),
     });
 
     if (response.status === 429) {

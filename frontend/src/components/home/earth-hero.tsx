@@ -123,7 +123,7 @@ export function EarthHero() {
   position:relative;
   isolation:isolate;
   width:100vw;
-  height:min(850px,100svh);
+  height:min(950px,100svh);
   min-height:690px;
   margin:-.5rem calc(50% - 50vw) 0;
   overflow:hidden;
@@ -136,8 +136,13 @@ export function EarthHero() {
 @media screen and (min-width:1024px) {
   .earth-hero {
     width:135vw;
+    height:min(1050px, calc(100svh + 100px));
     margin-left:calc(50% - 67.5vw);
     margin-right:calc(50% - 67.5vw);
+  }
+
+  .earth-hero__content {
+    top:-50px;
   }
 }
         .earth-hero__media { position:absolute; z-index:-1; inset:0; overflow:hidden; background:#05040b; }
@@ -147,7 +152,8 @@ export function EarthHero() {
         }
         .earth-hero__video {
           position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover;
-          object-position:51% 8%; opacity:0; transition:opacity 1.4s linear; pointer-events:none;
+          object-position:51% 8%; opacity:0; transition:opacity 1.4s linear; pointer-events:none; transform: scale(1.12) translateY(2%);
+  transform-origin: center center;
         }
         .earth-hero__video--active { opacity:1; }
         .earth-hero__shade {
@@ -181,6 +187,7 @@ export function EarthHero() {
           max-width:700px; margin:25px auto 0; color:rgba(246,244,255,.86); font-size:clamp(15px,1.35vw,17px);
           font-weight:400; line-height:1.75; letter-spacing:-.025em; text-shadow:0 2px 20px rgba(0,0,0,.72);
         }
+          
         .earth-hero__actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:11px; margin-top:31px; }
         .earth-hero__button { transition:transform .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease; }
         .earth-hero__button:hover { transform:translateY(-2px); }

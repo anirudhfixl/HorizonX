@@ -212,3 +212,46 @@ export async function clearTonPersistedSession(
   }
 }
 
+/**
+ * Coordinates asynchronous TON wallet restoration, manual connect/disconnect,
+ * bridge events, and unmount disposal using a monotonic generation token so stale
+ * async operations can never overwrite newer user or bridge state.
+ */
+export class TonSessionCoordinator {
+  private generation = 0;
+  private disposed = false;
+
+  nextGeneration(): number {
+    this.generation += 1;
+    return this.generation;
+  }
+
+  isCurrent(gen: number): boolean {
+    return !this.disposed && gen === this.generation;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.generation += 1;
+  }
+
+  resetForMount(): void {
+    this.disposed = false;
+    this.generation += 1;
+  }
+
+  async restore(
+    bridge: GramWalletBridge | null,
+    onApply: (result: TonSessionRestoreResult) => void,
+    storage: StorageLike | null = getDefaultStorage()
+  ): Promise<boolean> {
+    const gen = this.nextGeneration();
+    const result = await verifyAndRestoreTonSession(bridge, storage);
+    if (!this.isCurrent(gen)) {
+      return false;
+    }
+    onApply(result);
+    return true;
+  }
+}
+

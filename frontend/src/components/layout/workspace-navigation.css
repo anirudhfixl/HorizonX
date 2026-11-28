@@ -55,14 +55,23 @@ nav.hx-workspace-nav::after {
   animation: none !important;
   z-index: 0 !important;
 }
-nav.hx-workspace-nav::before { top: 0 !important; bottom: auto !important; }
-nav.hx-workspace-nav::after { bottom: 0 !important; top: auto !important; }
 
-nav.hx-workspace-nav > * {
+nav.hx-workspace-nav::before {
+  top: 0 !important;
+  bottom: auto !important;
+}
+
+nav.hx-workspace-nav::after {
+  bottom: 0 !important;
+  top: auto !important;
+}
+
+nav.hx-workspace-nav>* {
   position: relative !important;
   z-index: 1 !important;
 }
-nav.hx-workspace-nav > .hx-workspace-nav__links {
+
+nav.hx-workspace-nav>.hx-workspace-nav__links {
   display: flex !important;
   flex: 1 1 auto !important;
   flex-flow: row nowrap !important;
@@ -80,10 +89,12 @@ nav.hx-workspace-nav > .hx-workspace-nav__links {
   scrollbar-width: none !important;
   white-space: nowrap !important;
 }
-nav.hx-workspace-nav > .hx-workspace-nav__links::-webkit-scrollbar {
+
+nav.hx-workspace-nav>.hx-workspace-nav__links::-webkit-scrollbar {
   display: none !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__links > a {
+
+nav.hx-workspace-nav .hx-workspace-nav__links>a {
   position: relative !important;
   display: inline-flex !important;
   flex: 0 0 auto !important;
@@ -101,12 +112,14 @@ nav.hx-workspace-nav .hx-workspace-nav__links > a {
   text-decoration: none !important;
   transition: color 150ms ease !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__links > a.is-active,
-nav.hx-workspace-nav .hx-workspace-nav__links > a[aria-current="page"] {
+
+nav.hx-workspace-nav .hx-workspace-nav__links>a.is-active,
+nav.hx-workspace-nav .hx-workspace-nav__links>a[aria-current="page"] {
   color: var(--foreground) !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__links > a.is-active::after,
-nav.hx-workspace-nav .hx-workspace-nav__links > a[aria-current="page"]::after {
+
+nav.hx-workspace-nav .hx-workspace-nav__links>a.is-active::after,
+nav.hx-workspace-nav .hx-workspace-nav__links>a[aria-current="page"]::after {
   content: "" !important;
   position: absolute !important;
   right: .375rem !important;
@@ -119,7 +132,8 @@ nav.hx-workspace-nav .hx-workspace-nav__links > a[aria-current="page"]::after {
   background: var(--primary) !important;
   z-index: 2 !important;
 }
-nav.hx-workspace-nav > .hx-workspace-nav__actions {
+
+nav.hx-workspace-nav>.hx-workspace-nav__actions {
   display: flex !important;
   flex: 0 0 auto !important;
   align-items: center !important;
@@ -131,11 +145,13 @@ nav.hx-workspace-nav > .hx-workspace-nav__actions {
   padding: 0 0 0 .75rem !important;
   white-space: nowrap !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__actions > a {
+
+nav.hx-workspace-nav .hx-workspace-nav__actions>a {
   flex: 0 0 auto !important;
   white-space: nowrap !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__actions > a:not([class*="create"]) {
+
+nav.hx-workspace-nav .hx-workspace-nav__actions>a:not([class*="create"]) {
   display: inline-flex !important;
   align-items: center !important;
   min-height: 2.35rem !important;
@@ -143,7 +159,8 @@ nav.hx-workspace-nav .hx-workspace-nav__actions > a:not([class*="create"]) {
   line-height: 1.2 !important;
   text-decoration: none !important;
 }
-nav.hx-workspace-nav .hx-workspace-nav__actions > a[class*="create"] {
+
+nav.hx-workspace-nav .hx-workspace-nav__actions>a[class*="create"] {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -161,6 +178,7 @@ body,
   max-width: 100%;
   overflow-x: clip;
 }
+
 .route-shell,
 .route-main,
 .route-page-transition {
@@ -169,21 +187,26 @@ body,
   max-width: 100%;
   min-width: 0;
 }
+
 .route-shell,
 .route-page-transition {
   overflow-x: clip;
 }
+
 .route-main {
   overflow-x: clip;
 }
-.route-page-transition > * {
+
+.route-page-transition>* {
   box-sizing: border-box;
   max-width: 100%;
   min-width: 0;
 }
+
 .route-page-transition :where(.flex, .grid, [class*="grid-cols-"]) {
   min-width: 0;
 }
+
 .route-page-transition :where([data-table-scroll], .overflow-x-auto, .nxt-table-scroll) {
   max-width: 100%;
 }
@@ -194,23 +217,28 @@ body,
   nav.hx-workspace-nav {
     overflow: visible !important;
   }
-  nav.hx-workspace-nav > .hx-workspace-nav__links {
+
+  nav.hx-workspace-nav>.hx-workspace-nav__links {
     flex: 1 1 0 !important;
     overflow-x: auto !important;
   }
-  nav.hx-workspace-nav > .hx-workspace-nav__actions {
+
+  nav.hx-workspace-nav>.hx-workspace-nav__actions {
     flex: 0 1 auto !important;
     max-width: 48% !important;
     overflow-x: auto !important;
     scrollbar-width: none !important;
   }
-  nav.hx-workspace-nav > .hx-workspace-nav__actions::-webkit-scrollbar {
+
+  nav.hx-workspace-nav>.hx-workspace-nav__actions::-webkit-scrollbar {
     display: none !important;
   }
-  nav.hx-workspace-nav .hx-workspace-nav__links > a {
+
+  nav.hx-workspace-nav .hx-workspace-nav__links>a {
     font-size: .8125rem !important;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   nav.hx-workspace-nav a {
     transition: none !important;
@@ -225,7 +253,29 @@ body,
   min-height: 5.3rem !important;
   pointer-events: none !important;
 }
+
 .hx-workspace-nav-portal {
   position: static !important;
   z-index: auto !important;
+}
+
+
+/* =========================================================
+   FIX: Full-width workspace navigation under global 80% zoom
+   Desktop only — preserve mobile behavior
+   ========================================================= */
+
+@media screen and (min-width: 1024px) {
+  nav.hx-workspace-nav {
+    left: 0 !important;
+    right: auto !important;
+    width: 125vw !important;
+    max-width: 125vw !important;
+  }
+
+  nav.hx-workspace-nav::before,
+  nav.hx-workspace-nav::after {
+    left: 0 !important;
+    width: 100% !important;
+  }
 }

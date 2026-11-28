@@ -4,6 +4,9 @@
  * Protects CRYPTORANK_API_KEY from ever reaching the client bundle.
  */
 
+import { MemoryCache } from './cache';
+import { createTimeoutSignal } from './request';
+
 export interface CryptoRankStatus {
   success: boolean;
   configured: boolean;
@@ -78,14 +81,10 @@ export interface CryptoRankLaunchpadRaw {
   [key: string]: any;
 }
 
-interface ClientCacheEntry<T> {
-  data: T;
-  timestamp: number;
-}
-
 export class CryptoRankClient {
-  private cache = new Map<string, ClientCacheEntry<any>>();
+  private cache = new MemoryCache(180000, 200);
   private readonly defaultTtlMs = 180000; // 3 minutes
+  private readonly timeoutMs = 15000;
   private readonly proxyUrl = '/api/cryptorank';
 
   private async fetchProxy<T>(
@@ -101,71 +100,82 @@ export class CryptoRankClient {
       }
     }
 
-    const cacheKey = `${endpoint}?${searchParams.toString()}`;
-    const cached = this.cache.get(cacheKey);
-    const now = Date.now();
-
-    if (cached && now - cached.timestamp < ttlMs) {
+    const cacheKey = `cryptorank:${endpoint}?${searchParams.toString()}`;
+    const cached = this.cache.getWithMeta<T>(cacheKey);
+    if (cached !== null) {
+      const data = cached.data as Record<string, unknown> | null;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        return { ...data, isStale: Boolean(data.isStale) || cached.isFromCache } as unknown as T;
+      }
       return cached.data;
     }
 
-    try {
-      const url = `${this.proxyUrl}?${searchParams.toString()}`;
-      const res = await fetch(url, {
-        headers: { Accept: 'application/json' },
-      });
+    return this.cache.dedupe(
+      cacheKey,
+      async () => {
+        const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
+        try {
+          const url = `${this.proxyUrl}?${searchParams.toString()}`;
+          const res = await fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal,
+          });
 
-      if (!res.ok) {
-        // Fallback to /api/market?action=cryptorank-...
-        const fallbackUrl = `/api/market?action=cryptorank-${endpoint}&${searchParams.toString()}`;
-        const fallbackRes = await fetch(fallbackUrl, {
-          headers: { Accept: 'application/json' },
-        });
+          if (!res.ok) {
+            // Fallback to /api/market?action=cryptorank-...
+            const fallbackUrl = `/api/market?action=cryptorank-${endpoint}&${searchParams.toString()}`;
+            const fallbackRes = await fetch(fallbackUrl, {
+              headers: { Accept: 'application/json' },
+              signal,
+            });
 
-        if (!fallbackRes.ok) {
-          const errData = await res.json().catch(() => ({}));
+            if (!fallbackRes.ok) {
+              const errData = await res.json().catch(() => ({}));
+              return {
+                success: false,
+                configured: false,
+                provider: 'CryptoRank v3',
+                error: errData.error || 'NETWORK_ERROR',
+                message: errData.message || `Proxy responded with HTTP ${res.status}`,
+                data: [],
+                meta: { total: 0 },
+              } as unknown as T;
+            }
+
+            return (await fallbackRes.json()) as T;
+          }
+
+          return (await res.json()) as T;
+        } catch (err: any) {
           return {
             success: false,
             configured: false,
             provider: 'CryptoRank v3',
-            error: errData.error || 'NETWORK_ERROR',
-            message: errData.message || `Proxy responded with HTTP ${res.status}`,
+            error: 'FETCH_ERROR',
+            message: err?.message || 'Failed to communicate with CryptoRank proxy.',
             data: [],
             meta: { total: 0 },
           } as unknown as T;
+        } finally {
+          cleanup();
         }
-
-        const data = await fallbackRes.json();
-        this.cache.set(cacheKey, { data, timestamp: now });
-        return data;
-      }
-
-      const data = await res.json();
-      this.cache.set(cacheKey, { data, timestamp: now });
-      return data;
-    } catch (err: any) {
-      return {
-        success: false,
-        configured: false,
-        provider: 'CryptoRank v3',
-        error: 'FETCH_ERROR',
-        message: err?.message || 'Failed to communicate with CryptoRank proxy.',
-        data: [],
-        meta: { total: 0 },
-      } as unknown as T;
-    }
+      },
+      ttlMs
+    );
   }
 
   /**
-   * Check whether server-side CRYPTORANK_API_KEY is configured.
+   * Check whether server-side CRYPTORANK_API_KEY is configured via /api/cryptorank?action=status.
    */
   async getStatus(): Promise<CryptoRankStatus> {
+    const res = await this.fetchProxy<Partial<CryptoRankStatus>>('status', {}, 30000);
     return {
-      success: true,
-      configured: false,
-      planRestricted: false,
-      provider: 'Centralized Local Dataset',
-      timestamp: new Date().toISOString(),
+      success: Boolean(res?.success),
+      configured: Boolean(res?.configured),
+      planRestricted: Boolean(res?.planRestricted),
+      plan: res?.plan,
+      provider: res?.provider || 'CryptoRank v3',
+      timestamp: res?.timestamp || new Date().toISOString(),
     };
   }
 

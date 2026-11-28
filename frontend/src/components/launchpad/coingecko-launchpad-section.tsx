@@ -1,33 +1,46 @@
-import React, { useState } from "react";
+import React from "react";
 import { useLaunchpadCategories } from "@/api/hooks/use-launchpad";
-import { coinGeckoClient, CoinGeckoMarketTokenRaw } from "@/api/client/coingecko-client";
+import { coinGeckoClient } from "@/api/client/coingecko-client";
 import { useAsyncQuery } from "@/api/hooks/use-async-query";
-import { ProvenanceBadge } from "@/components/shared/provenance-badge";
+import { createMarketProvenance } from "@/lib/data-provenance";
+import { MarketProvenanceBadge } from "@/components/shared/provenance-badge";
 import { Button } from "@/components/ui/button";
 import {
   Rocket,
-  TrendingUp,
   Layers,
   ArrowUpRight,
-  ExternalLink,
-  ShieldCheck,
   Sparkles,
-  Info,
 } from "lucide-react";
 import { formatDollar } from "./new-pools-directory";
 
 export function CoinGeckoLaunchpadSection() {
-  const { categories = [], isLoading: catsLoading } = useLaunchpadCategories();
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const {
+    categories = [],
+    provenance: catsProvenance,
+    isLoading: catsLoading,
+    isError: catsError,
+    error: catsErrObj,
+  } = useLaunchpadCategories();
 
-  const { data: rawTokens, isLoading: tokensLoading } = useAsyncQuery(
+  const {
+    data: tokenResult,
+    isLoading: tokensLoading,
+    isError: tokensError,
+    error: tokensErrObj,
+  } = useAsyncQuery(
     async () => {
-      const list = await coinGeckoClient.getLaunchpadTokens(20);
-      return list;
+      return coinGeckoClient.getLaunchpadTokensWithProvenance(20);
     },
     []
   );
-  const tokens = rawTokens || [];
+  const tokens = tokenResult?.data || [];
+  const tokensProvenance =
+    tokenResult?.provenance ??
+    createMarketProvenance({
+      status: "UNAVAILABLE",
+      provider: "CoinGecko",
+      errorMessage: tokensErrObj?.message,
+    });
 
   const topCategories = categories.slice(0, 6);
 
@@ -67,6 +80,13 @@ export function CoinGeckoLaunchpadSection() {
           <div className="py-8 text-center text-xs text-muted-foreground">
             Loading launchpad platform categories...
           </div>
+        ) : catsError || categories.length === 0 ? (
+          <div className="rounded-xl border border-border/60 bg-card/40 p-6 text-center space-y-2">
+            <MarketProvenanceBadge provenance={catsProvenance} />
+            <p className="text-xs text-muted-foreground">
+              {catsErrObj?.message || "CoinGecko launchpad category data is currently unavailable."}
+            </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {topCategories.map((cat) => (
@@ -79,7 +99,7 @@ export function CoinGeckoLaunchpadSection() {
                     <span className="font-bold text-sm text-foreground truncate">
                       {cat.name}
                     </span>
-                    <ProvenanceBadge kind="simulated" label="CoinGecko Category" />
+                    <MarketProvenanceBadge provenance={catsProvenance} showProvider={false} />
                   </div>
 
                   {cat.content && (
@@ -94,7 +114,7 @@ export function CoinGeckoLaunchpadSection() {
                         Sector Market Cap
                       </span>
                       <span className="font-mono font-semibold text-foreground">
-                        {formatDollar(cat.market_cap ?? 0)}
+                        {formatDollar(cat.market_cap)}
                       </span>
                     </div>
                     <div>
@@ -103,11 +123,16 @@ export function CoinGeckoLaunchpadSection() {
                       </span>
                       <span
                         className={`font-mono font-semibold ${
-                          (cat.market_cap_change_24h ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
+                          cat.market_cap_change_24h === null || cat.market_cap_change_24h === undefined
+                            ? "text-muted-foreground"
+                            : cat.market_cap_change_24h >= 0
+                            ? "text-emerald-400"
+                            : "text-rose-400"
                         }`}
                       >
-                        {(cat.market_cap_change_24h ?? 0) >= 0 ? "+" : ""}
-                        {(cat.market_cap_change_24h ?? 0).toFixed(2)}%
+                        {cat.market_cap_change_24h === null || cat.market_cap_change_24h === undefined
+                          ? "—"
+                          : `${cat.market_cap_change_24h >= 0 ? "+" : ""}${cat.market_cap_change_24h.toFixed(2)}%`}
                       </span>
                     </div>
                   </div>
@@ -152,6 +177,13 @@ export function CoinGeckoLaunchpadSection() {
           <div className="py-8 text-center text-xs text-muted-foreground">
             Loading associated launchpad tokens...
           </div>
+        ) : tokensError || tokens.length === 0 ? (
+          <div className="rounded-xl border border-border/60 bg-card/40 p-6 text-center space-y-2">
+            <MarketProvenanceBadge provenance={tokensProvenance} />
+            <p className="text-xs text-muted-foreground">
+              {tokensErrObj?.message || "CoinGecko launchpad token market data is currently unavailable."}
+            </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {tokens.slice(0, 12).map((token) => (
@@ -163,7 +195,7 @@ export function CoinGeckoLaunchpadSection() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <img
-                        src={token.image}
+                        src={token.image || "/images/horizonx-dataset-placeholder.svg"}
                         alt={token.name}
                         className="h-7 w-7 rounded-full bg-secondary border border-border/40"
                       />
@@ -182,7 +214,7 @@ export function CoinGeckoLaunchpadSection() {
                     <span className="font-mono text-sm font-bold text-foreground">
                       {formatDollar(token.current_price)}
                     </span>
-                    {token.price_change_percentage_24h !== undefined && (
+                    {token.price_change_percentage_24h !== undefined && token.price_change_percentage_24h !== null && (
                       <span
                         className={`font-mono text-[11px] font-semibold ${
                           token.price_change_percentage_24h >= 0 ? "text-emerald-400" : "text-rose-400"
