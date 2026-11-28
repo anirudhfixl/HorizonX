@@ -30,6 +30,10 @@ export async function sendTonTransfer(
     throw new Error(`Invalid TON Chain ID ${chainId}. Only Testnet (-3) is permitted.`);
   }
 
+  if (params.tokenAddress) {
+    throw new Error('Jetton token transfers are not supported in this flow. Please select native TON.');
+  }
+
   // 2. Validate Addresses
   if (!validateAddress('ton', fromAddress)) {
     throw new Error(`Invalid sender TON address: ${fromAddress}`);

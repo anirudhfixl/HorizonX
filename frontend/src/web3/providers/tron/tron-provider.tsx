@@ -99,13 +99,16 @@ export function TronWalletProvider({ children }: { children: React.ReactNode }) 
 
     window.addEventListener('message', handleMessage);
 
-    // Eager connect if stored or tronWeb ready
-    const wasConnected = typeof localStorage !== 'undefined' && localStorage.getItem(TRON_LOCAL_STORAGE_KEY);
+    // Restore only if TronLink/TronWeb is actually injected and has an active account
     const tronLink = getTronLink();
     if (tronLink?.tronWeb?.defaultAddress?.base58) {
       setAddress(tronLink.tronWeb.defaultAddress.base58);
-    } else if (wasConnected && wasConnected !== 'false') {
-      setAddress(wasConnected);
+    } else {
+      try {
+        localStorage.removeItem(TRON_LOCAL_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
     }
 
     return () => {

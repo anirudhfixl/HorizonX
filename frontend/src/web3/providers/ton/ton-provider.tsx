@@ -2,53 +2,20 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { TON_CONFIG, TON_TESTNET_CHAIN_ID } from '../../config/ton.config';
 import { TON_TESTNET_CONFIG } from '../../config/networks';
 import { fetchTonNativeBalance, fetchTonTokenHoldings } from '../../services/balances/ton-balance';
-import { shortenAddress } from '../../utils/address-validation';
+import { shortenAddress, validateAddress } from '../../utils/address-validation';
 import type { EcosystemWalletState, TokenHolding, WalletConnectionStatus } from '../../types/wallet.types';
+import {
+  TON_LOCAL_STORAGE_KEY,
+  clearTonPersistedSession,
+  extractTonAccountFromResponse,
+  isTonMainnetNetwork,
+  verifyAndRestoreTonSession,
+  type GramWalletBridge,
+} from './ton-session';
+
+export type { GramWalletBridge } from './ton-session';
 
 const TonWalletContext = createContext<EcosystemWalletState | undefined>(undefined);
-
-interface TonConnectItem {
-  name: string;
-  address?: string;
-  network?: string | number;
-  publicKey?: string;
-}
-
-interface TonConnectResponse {
-  event: 'connect';
-  payload: {
-    items: TonConnectItem[];
-    device?: unknown;
-  };
-}
-
-export interface GramWalletBridge {
-  deviceInfo?: {
-    platform?: string;
-    appName?: string;
-    appVersion?: string;
-    maxProtocolVersion?: number;
-    features?: unknown[];
-  };
-  walletInfo?: {
-    name?: string;
-    app_name?: string;
-    image?: string;
-    about_url?: string;
-  };
-  protocolVersion?: number;
-  connect?: (
-    protocolVersion: number,
-    message?: { manifestUrl?: string; items?: Array<{ name: string }> }
-  ) => Promise<TonConnectResponse | { address: string; chain?: string | number }>;
-  restoreConnection?: () => Promise<unknown>;
-  disconnect?: () => Promise<void>;
-  send?: (message: unknown) => Promise<unknown>;
-  sendTransaction?: (tx: unknown) => Promise<{ boc: string }>;
-  listen?: (callback: (event: unknown) => void) => () => void;
-  // Convenience direct properties
-  account?: { address: string; chain?: string | number };
-}
 
 /**
  * Official TON Connect wallet discovery for Gram Wallet.
@@ -78,8 +45,6 @@ function getGramWalletBridge(): GramWalletBridge | null {
 
   return null;
 }
-
-const TON_LOCAL_STORAGE_KEY = 'horizonx_ton_connected';
 
 export function TonWalletProvider({ children }: { children: React.ReactNode }) {
   const [address, setAddress] = useState<string | null>(null);
@@ -121,12 +86,70 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
     refreshBalance();
   }, [refreshBalance]);
 
-  // Session restoration
+  // Verified session restoration & bridge event listener
   useEffect(() => {
-    const wasConnected = typeof localStorage !== 'undefined' && localStorage.getItem(TON_LOCAL_STORAGE_KEY);
-    if (wasConnected && wasConnected !== 'false') {
-      setAddress(wasConnected);
+    let cancelled = false;
+    const bridge = getGramWalletBridge();
+
+    verifyAndRestoreTonSession(bridge).then((result) => {
+      if (cancelled) return;
+      if (result.status === 'connected') {
+        setIsUnsupportedNetwork(false);
+        setAddress(result.address);
+      } else if (result.status === 'unsupported_network') {
+        setAddress(null);
+        setIsUnsupportedNetwork(true);
+        setError(result.error);
+      } else {
+        setAddress(null);
+      }
+    });
+
+    let unsubscribe: (() => void) | undefined;
+    if (bridge && typeof bridge.listen === 'function') {
+      unsubscribe = bridge.listen((event: unknown) => {
+        if (!event || typeof event !== 'object') return;
+        const ev = event as { event?: string; payload?: unknown };
+        if (ev.event === 'disconnect') {
+          setAddress(null);
+          setNativeBalance('0.0000');
+          setNativeBalanceRaw(null);
+          setTokens([]);
+          setIsUnsupportedNetwork(false);
+          try {
+            localStorage.removeItem(TON_LOCAL_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+        } else if (ev.event === 'connect') {
+          const account = extractTonAccountFromResponse(ev, bridge.account);
+          if (account && validateAddress('ton', account.address)) {
+            if (isTonMainnetNetwork(account.network)) {
+              setAddress(null);
+              setIsUnsupportedNetwork(true);
+              setError(
+                'Gram Wallet is connected to TON Mainnet. Mainnet is strictly prohibited. Please switch to TON Testnet (-3).'
+              );
+            } else {
+              setIsUnsupportedNetwork(false);
+              setAddress(account.address);
+              try {
+                localStorage.setItem(TON_LOCAL_STORAGE_KEY, account.address);
+              } catch {
+                // ignore
+              }
+            }
+          }
+        }
+      });
     }
+
+    return () => {
+      cancelled = true;
+      if (typeof unsubscribe === 'function') {
+        unsubscribe();
+      }
+    };
   }, []);
 
   const connect = useCallback(async () => {
@@ -135,8 +158,7 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
     try {
       const bridge = getGramWalletBridge();
       if (bridge) {
-        let resolvedAddress: string | null = null;
-        let resolvedNetwork: string | number | null = null;
+        let resolvedAccount: { address: string; network: string | number | null } | null = null;
 
         // 1. Official TON Connect 2.0 JS Bridge connect protocol
         if (typeof bridge.connect === 'function') {
@@ -144,39 +166,25 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
             manifestUrl: TON_CONFIG.manifestUrl,
             items: [{ name: 'ton_addr' }],
           });
-
-          if (res && 'payload' in res && Array.isArray(res.payload?.items)) {
-            const addrItem = res.payload.items.find((it) => it.name === 'ton_addr');
-            if (addrItem?.address) {
-              resolvedAddress = addrItem.address;
-              resolvedNetwork = addrItem.network ?? null;
-            }
-          } else if (res && 'address' in res && typeof res.address === 'string') {
-            resolvedAddress = res.address;
-            resolvedNetwork = res.chain ?? null;
-          }
+          resolvedAccount = extractTonAccountFromResponse(res, bridge.account);
+        } else if (bridge.account?.address) {
+          // 2. Direct account property if already authorized
+          resolvedAccount = extractTonAccountFromResponse(null, bridge.account);
         }
 
-        // 2. Direct account property if already authorized
-        if (!resolvedAddress && bridge.account?.address) {
-          resolvedAddress = bridge.account.address;
-          resolvedNetwork = bridge.account.chain ?? null;
-        }
-
-        if (resolvedAddress) {
+        if (resolvedAccount && validateAddress('ton', resolvedAccount.address)) {
           // Strictly enforce TON Testnet (-3); reject Mainnet (-239)
-          if (resolvedNetwork !== null) {
-            const netStr = String(resolvedNetwork);
-            if (netStr === '-239' || netStr === 'mainnet') {
-              setIsUnsupportedNetwork(true);
-              throw new Error('Gram Wallet is connected to TON Mainnet. Mainnet is strictly prohibited. Please switch to TON Testnet (-3).');
-            }
+          if (isTonMainnetNetwork(resolvedAccount.network)) {
+            setIsUnsupportedNetwork(true);
+            throw new Error(
+              'Gram Wallet is connected to TON Mainnet. Mainnet is strictly prohibited. Please switch to TON Testnet (-3).'
+            );
           }
 
           setIsUnsupportedNetwork(false);
-          setAddress(resolvedAddress);
+          setAddress(resolvedAccount.address);
           try {
-            localStorage.setItem(TON_LOCAL_STORAGE_KEY, resolvedAddress);
+            localStorage.setItem(TON_LOCAL_STORAGE_KEY, resolvedAccount.address);
           } catch {
             // ignore
           }
@@ -200,23 +208,18 @@ export function TonWalletProvider({ children }: { children: React.ReactNode }) {
 
   const disconnect = useCallback(async () => {
     setError(null);
+    const bridge = getGramWalletBridge();
     try {
-      const bridge = getGramWalletBridge();
-      if (bridge?.disconnect && typeof bridge.disconnect === 'function') {
-        await bridge.disconnect();
-      }
+      await clearTonPersistedSession(bridge);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'TON disconnect failed';
+      setError(msg);
+    } finally {
       setAddress(null);
       setNativeBalance('0.0000');
       setNativeBalanceRaw(null);
       setTokens([]);
-      try {
-        localStorage.removeItem(TON_LOCAL_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'TON disconnect failed';
-      setError(msg);
+      setIsUnsupportedNetwork(false);
     }
   }, []);
 
@@ -279,4 +282,3 @@ export function useTonWallet(): EcosystemWalletState {
   }
   return context;
 }
-

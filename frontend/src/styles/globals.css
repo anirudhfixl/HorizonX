@@ -2271,7 +2271,7 @@ body:has(.route-shell.projects-route) {
   text-align: left !important;
 }
 
-.hx-wallet-modal-header > div:first-child {
+.hx-wallet-modal-header>div:first-child {
   display: flex !important;
   flex: 1 1 auto !important;
   flex-direction: row !important;
@@ -2283,7 +2283,7 @@ body:has(.route-shell.projects-route) {
   margin: 0 !important;
 }
 
-.hx-wallet-modal-header > div:last-child {
+.hx-wallet-modal-header>div:last-child {
   display: flex !important;
   flex: 0 0 auto !important;
   flex-direction: row !important;
@@ -2346,15 +2346,28 @@ body:has(.route-shell.projects-route) {
     padding: 0 14px !important;
   }
 
-  .hx-wallet-modal-header > div:first-child {
+  .hx-wallet-modal-header>div:first-child {
     gap: 8px !important;
   }
 
-  .hx-wallet-modal-header > div:last-child {
+  .hx-wallet-modal-header>div:last-child {
     gap: 6px !important;
   }
 
   .hx-wallet-modal-body {
     padding: 14px !important;
+  }
+}
+
+
+/* ==========================================================================
+   HorizonX — Global desktop visual scale
+   Target: reproduce the preferred 80% browser-zoom composition at 100%.
+   Keep tablet and mobile layouts unchanged.
+   ========================================================================== */
+
+@media screen and (min-width: 1024px) {
+  body {
+    zoom: 0.8;
   }
 }

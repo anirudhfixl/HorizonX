@@ -44,6 +44,10 @@ export async function sendTronTransfer(
     throw new Error(`Invalid TRON Chain ID ${chainId}. Only Shasta (${TRON_SHASTA_CHAIN_ID}) is permitted.`);
   }
 
+  if (params.tokenAddress) {
+    throw new Error('TRC-20 token transfers are not supported in this flow. Please select native TRX.');
+  }
+
   // 2. Validate Addresses
   if (!validateAddress('tron', fromAddress)) {
     throw new Error(`Invalid sender TRON address: ${fromAddress}`);

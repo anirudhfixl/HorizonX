@@ -43,7 +43,7 @@ export function EarthHero() {
     if (reduced) {
       first.pause();
       second.pause();
-      try { first.currentTime = 0; } catch {}
+      try { first.currentTime = 0; } catch { }
       return;
     }
 
@@ -63,7 +63,7 @@ export function EarthHero() {
       if (current.duration - current.currentTime > fade) return;
       swapping = true;
       const outgoing = current;
-      try { next.currentTime = 0; } catch {}
+      try { next.currentTime = 0; } catch { }
       play(next);
       next.classList.add("earth-hero__video--active");
       outgoing.classList.remove("earth-hero__video--active");
@@ -71,7 +71,7 @@ export function EarthHero() {
       next = outgoing;
       timer = setTimeout(() => {
         outgoing.pause();
-        try { outgoing.currentTime = 0; } catch {}
+        try { outgoing.currentTime = 0; } catch { }
         swapping = false;
       }, fade * 1000 + 100);
     };
@@ -120,10 +120,26 @@ export function EarthHero() {
 
       <style>{`
         .earth-hero {
-          position:relative; isolation:isolate; width:100vw; height:min(850px,100svh); min-height:690px;
-          margin:-.5rem calc(50% - 50vw) 0; overflow:hidden; display:grid; place-items:center;
-          background:#05040b; color:#fff;
-        }
+  position:relative;
+  isolation:isolate;
+  width:100vw;
+  height:min(850px,100svh);
+  min-height:690px;
+  margin:-.5rem calc(50% - 50vw) 0;
+  overflow:hidden;
+  display:grid;
+  place-items:center;
+  background:#05040b;
+  color:#fff;
+}
+
+@media screen and (min-width:1024px) {
+  .earth-hero {
+    width:135vw;
+    margin-left:calc(50% - 67.5vw);
+    margin-right:calc(50% - 67.5vw);
+  }
+}
         .earth-hero__media { position:absolute; z-index:-1; inset:0; overflow:hidden; background:#05040b; }
         .earth-hero__media:before {
           content:""; position:absolute; z-index:2; inset:0; pointer-events:none;
@@ -139,13 +155,18 @@ export function EarthHero() {
           background:linear-gradient(180deg,rgba(5,4,11,.18),transparent 27%,rgba(5,4,11,.08) 65%,rgba(5,4,11,.42));
         }
         .earth-hero__bottom {
-          position:absolute; z-index:4; left:0; right:0; bottom:0; height:45%; pointer-events:none;
+          position:absolute; z-index:4; left:0; right:0; bottom:0; height:10%; pointer-events:none;
           background:linear-gradient(180deg,rgba(5,4,11,0),rgba(5,4,11,.38) 38%,rgba(5,4,11,.86) 78%,#080711 100%);
         }
         .earth-hero__content {
-          position:relative; z-index:5; width:min(920px,calc(100% - 40px)); margin-top:2.3rem;
-          text-align:center; animation:hero-in 1.05s cubic-bezier(.16,1,.3,1) both;
-        }
+  position: relative;
+  z-index: 5;
+  width: min(920px, calc(100% - 40px));
+  margin-top: 2.3rem;
+  translate: 0 48px;
+  text-align: center;
+  animation: hero-in 1.05s cubic-bezier(.16,1,.3,1) both;
+}
         .earth-hero__eyebrow {
           display:inline-flex; align-items:center; justify-content:center; gap:11px; margin-bottom:23px;
           color:rgba(238,235,255,.8); font-size:10px; font-weight:700; letter-spacing:.22em;
