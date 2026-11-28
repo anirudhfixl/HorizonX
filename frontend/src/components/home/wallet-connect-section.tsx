@@ -30,6 +30,15 @@ export function WalletConnectSection() {
   const { openModal } = useModal();
   const [mounted, setMounted] = useState(false);
   const walletCardRef = useRef<HTMLDivElement>(null);
+  const cardRectRef = useRef<DOMRect | null>(null);
+
+  const handleWalletCardPointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse") return;
+    const card = walletCardRef.current;
+    if (!card) return;
+    cardRectRef.current = card.getBoundingClientRect();
+    card.style.willChange = "transform";
+  };
 
   const handleWalletCardPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     // Keep touch interaction native; the 3D effect is intended for a mouse/trackpad.
@@ -38,7 +47,8 @@ export function WalletConnectSection() {
     const card = walletCardRef.current;
     if (!card) return;
 
-    const rect = card.getBoundingClientRect();
+    const rect = cardRectRef.current ?? card.getBoundingClientRect();
+    cardRectRef.current = rect;
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
     const rotateY = ((x / rect.width) - 0.5) * 18;
@@ -52,6 +62,8 @@ export function WalletConnectSection() {
     const card = walletCardRef.current;
     if (!card) return;
 
+    cardRectRef.current = null;
+    card.style.willChange = "auto";
     card.style.transition = "transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1)";
     card.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)";
   };
@@ -74,11 +86,11 @@ export function WalletConnectSection() {
       {/* Soft ambient lighting stays inside this section; the page theme is unchanged. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-40 top-1/2 -z-10 h-[440px] w-[440px] -translate-y-1/2 rounded-full bg-violet-500/[.10] blur-[140px]"
+        className="pointer-events-none absolute -left-40 top-1/2 -z-10 h-[440px] w-[440px] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,.12)_0%,transparent_70%)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-40 top-0 -z-10 h-[400px] w-[400px] rounded-full bg-indigo-500/[.08] blur-[140px]"
+        className="pointer-events-none absolute -right-40 top-0 -z-10 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,.10)_0%,transparent_70%)]"
       />
 
       <div className="mx-auto grid w-full max-w-[1400px] items-center gap-8 lg:grid-cols-[minmax(0,470px)_minmax(0,1fr)] lg:gap-14 xl:gap-20">
@@ -86,13 +98,14 @@ export function WalletConnectSection() {
         <div className="relative mx-auto w-full max-w-[470px] lg:mx-0">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-5 rounded-[2.2rem] bg-[radial-gradient(ellipse_at_50%_45%,rgba(139,92,246,.13),transparent_72%)] blur-2xl"
+            className="pointer-events-none absolute -inset-5 rounded-[2.2rem] bg-[radial-gradient(ellipse_at_50%_45%,rgba(139,92,246,.13),transparent_72%)]"
           />
           <div
             ref={walletCardRef}
+            onPointerEnter={handleWalletCardPointerEnter}
             onPointerMove={handleWalletCardPointerMove}
             onPointerLeave={resetWalletCardTransform}
-            className="relative overflow-hidden rounded-[14px] border border-white/[.10] bg-[linear-gradient(145deg,rgba(19,17,35,.96),rgba(8,9,20,.98)_62%)] p-4 shadow-[0_24px_80px_rgba(0,0,0,.28),inset_0_1px_0_rgba(255,255,255,.045)] [transform-style:preserve-3d] will-change-transform sm:p-5"
+            className="relative overflow-hidden rounded-[14px] border border-white/[.10] bg-[linear-gradient(145deg,rgba(19,17,35,.96),rgba(8,9,20,.98)_62%)] p-4 shadow-[0_24px_80px_rgba(0,0,0,.28),inset_0_1px_0_rgba(255,255,255,.045)] [transform-style:preserve-3d] sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-white/[.07] pb-3">
               <div className="flex items-center gap-2.5">

@@ -21,6 +21,7 @@ import { cmcClient } from '../client/cmc-client';
 import { defillamaClient, type DefiLlamaAirdropEntry } from '../client/defillama-client';
 import { cryptoRankClient } from '../client/cryptorank-client';
 import { coinGeckoClient } from '../client/coingecko-client';
+import { createMarketProvenance, type MarketDataProvenance } from '../../lib/data-provenance';
 import type {
   Token,
   TokenFilters,
@@ -273,7 +274,7 @@ class HybridMarketProvider implements IMarketProvider {
         price: token.price ?? 0,
         priceChange24h: token.priceChange24h ?? 0,
         volume24h: token.volume24h ?? 0,
-        liquidity: token.market?.liquidity ?? 0,
+        liquidity: token.market?.liquidity ?? null,
         high24h: undefined,
         low24h: undefined,
         category: token.category,
@@ -300,7 +301,7 @@ class HybridMarketProvider implements IMarketProvider {
         filtered = filtered.filter((p) => p.volume24h >= filters.minVolume!);
       }
       if (filters?.minLiquidity !== undefined) {
-        filtered = filtered.filter((p) => p.liquidity >= filters.minLiquidity!);
+        filtered = filtered.filter((p) => (p.liquidity ?? 0) >= filters.minLiquidity!);
       }
 
       if (sort?.sortBy) {
@@ -364,9 +365,10 @@ class HybridExchangeProvider implements IExchangeProvider {
       const pair = await marketProvider.getPairBySymbol(symbol);
       const basePrice = pair?.price || 100;
 
+      // Deterministic illustrative depth only (no genuine exchange order book feed is connected).
       const bids = Array.from({ length: 10 }, (_, i) => ({
         price: Number((basePrice * (1 - (i + 1) * 0.003)).toFixed(4)),
-        amount: Number((Math.random() * 5 + 0.5).toFixed(2)),
+        amount: Number((1.25 + ((i * 3) % 5) * 0.85).toFixed(2)),
         total: 0,
       }));
       let runningBidTotal = 0;
@@ -377,7 +379,7 @@ class HybridExchangeProvider implements IExchangeProvider {
 
       const asks = Array.from({ length: 10 }, (_, i) => ({
         price: Number((basePrice * (1 + (i + 1) * 0.003)).toFixed(4)),
-        amount: Number((Math.random() * 5 + 0.5).toFixed(2)),
+        amount: Number((1.15 + ((i * 4) % 5) * 0.75).toFixed(2)),
         total: 0,
       }));
       let runningAskTotal = 0;
@@ -392,6 +394,9 @@ class HybridExchangeProvider implements IExchangeProvider {
         asks,
         lastPrice: basePrice,
         spread: Number((asks[0].price - bids[0].price).toFixed(4)),
+        isSimulated: true,
+        provenance: 'SIMULATED',
+        disclaimer: 'Simulated order book depth for demonstration only. Bids and asks are not live or executable orders.',
       };
     } catch {
       return localDataProvider.exchange.getOrderBook(symbol);
@@ -460,13 +465,18 @@ function formatTvlString(num?: number): string {
 class HybridProjectProvider implements IProjectProvider {
   async list(filters?: ProjectFilters, pagination?: PaginationParams, sort?: ProjectSortParams): Promise<PaginatedResult<Project>> {
     try {
-      const [llamaProtocols, localRes] = await Promise.all([
-        defillamaClient.getProtocols(80).catch(() => []),
+      const [llamaRes, localRes] = await Promise.all([
+        defillamaClient.getProtocolsWithProvenance(80),
         localDataProvider.projects.list().catch(() => ({
           items: [] as Project[],
           pagination: { total: 0, page: 1, pageSize: 10, totalPages: 1, hasNextPage: false, hasPrevPage: false },
         })),
       ]);
+
+      const localProvenance: MarketDataProvenance = createMarketProvenance({
+        status: 'SIMULATED',
+        provider: 'HorizonX Ecosystem',
+      });
 
       const localProjects: Project[] = (localRes.items || []).map((p) => ({
         ...p,
@@ -474,9 +484,11 @@ class HybridProjectProvider implements IProjectProvider {
         isExternal: false,
         origin: 'ecosystem' as const,
         source: 'HorizonX Ecosystem (Simulated)',
+        provenance: localProvenance,
       }));
 
-      const externalProjects: Project[] = (llamaProtocols || []).map((p) => {
+      const llamaProtocols = llamaRes.data || [];
+      const externalProjects: Project[] = llamaProtocols.map((p) => {
         const slug = (p as any).slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const id = `llama-${slug}`;
         const symbol = p.symbol ? p.symbol.toLowerCase() : '';
@@ -509,6 +521,7 @@ class HybridProjectProvider implements IProjectProvider {
           isExternal: true,
           origin: 'external' as const,
           source: 'DefiLlama Protocols',
+          provenance: llamaRes.provenance,
           defillamaId: String(p.id),
           geckoId: p.gecko_id || undefined,
           cmcId: p.cmcId ? String(p.cmcId) : undefined,
@@ -775,13 +788,18 @@ class HybridProjectProvider implements IProjectProvider {
 class HybridStakingProvider implements IStakingProvider {
   async listPools(filters?: StakingFilters, pagination?: PaginationParams, sort?: StakingSortParams): Promise<PaginatedResult<StakingPool>> {
     try {
-      const [llamaPools, localRes] = await Promise.all([
-        defillamaClient.getYieldPools(80).catch(() => []),
+      const [yieldsRes, localRes] = await Promise.all([
+        defillamaClient.getYieldPoolsWithProvenance(80),
         localDataProvider.staking.listPools().catch(() => ({
           items: [] as StakingPool[],
           pagination: { total: 0, page: 1, pageSize: 10, totalPages: 1, hasNextPage: false, hasPrevPage: false },
         })),
       ]);
+
+      const localProvenance: MarketDataProvenance = createMarketProvenance({
+        status: 'SIMULATED',
+        provider: 'HorizonX Ecosystem',
+      });
 
       const localPools: StakingPool[] = (localRes.items || []).map((p) => ({
         ...p,
@@ -789,10 +807,12 @@ class HybridStakingProvider implements IStakingProvider {
         isExternal: false,
         origin: 'ecosystem' as const,
         source: 'HorizonX Ecosystem (Simulated)',
+        provenance: localProvenance,
         category: p.category || 'HorizonX Vault (Simulated)',
       }));
 
-      const externalPools: StakingPool[] = (llamaPools || []).map((p) => {
+      const llamaPools = yieldsRes.data || [];
+      const externalPools: StakingPool[] = llamaPools.map((p) => {
         const category = determinePoolCategory(p.project, p.symbol, p.exposure);
         const symbolClean = p.symbol.toUpperCase();
         const tokensList = symbolClean.split(/[-/_]/).map((s) => s.trim()).filter(Boolean);
@@ -818,7 +838,7 @@ class HybridStakingProvider implements IStakingProvider {
           lockPeriod: p.poolMeta || 'Flexible',
           lockPeriodDays: p.poolMeta && p.poolMeta.includes('lock') ? parseInt(p.poolMeta, 10) || 0 : 0,
           status: 'active' as const,
-          stakerCount: Math.min(25000, Math.floor(Math.sqrt(p.tvlUsd / 200)) + 45),
+          stakerCount: undefined,
           description: `Verified on-chain ${category} strategy on ${p.chain} by ${projClean}. Live APY ${(p.apy || 0).toFixed(2)}% backed by DefiLlama yield tracking.`,
           category,
           ownerAddress: '0x0000000000000000000000000000000000000000',
@@ -828,6 +848,7 @@ class HybridStakingProvider implements IStakingProvider {
           isExternal: true,
           origin: 'external' as const,
           source: 'DefiLlama Yields',
+          provenance: yieldsRes.provenance,
           underlyingTokens: allUnderlying,
           poolMeta: p.poolMeta || undefined,
           createdAt: '2023-01-01T00:00:00.000Z',
@@ -957,7 +978,7 @@ class HybridStakingProvider implements IStakingProvider {
           lockPeriod: raw.poolMeta || 'Flexible',
           lockPeriodDays: raw.poolMeta && raw.poolMeta.includes('lock') ? parseInt(raw.poolMeta, 10) || 0 : 0,
           status: 'active',
-          stakerCount: Math.min(25000, Math.floor(Math.sqrt(raw.tvlUsd / 200)) + 45),
+          stakerCount: undefined,
           description: `Verified on-chain ${category} strategy on ${raw.chain} by ${projClean}. Live APY ${(raw.apy || 0).toFixed(2)}% backed by DefiLlama yield tracking.`,
           category,
           ownerAddress: '0x0000000000000000000000000000000000000000',
@@ -995,12 +1016,15 @@ export class HybridAirdropProvider implements IAirdropProvider {
     pagination?: PaginationParams,
     sort?: AirdropSortParams
   ): Promise<PaginatedResult<AirdropCampaign>> {
-    const [localRes, airdropRegistry, tokenlessProtocols, cryptoRankRes] = await Promise.all([
+    const [localRes, registryRes, tokenlessRes, cryptoRankRes] = await Promise.all([
       localDataProvider.airdrops.list(filters),
-      defillamaClient.getAirdropRegistry().catch(() => ({} as Record<string, DefiLlamaAirdropEntry>)),
-      defillamaClient.getTokenlessProtocols(60).catch(() => []),
-      cryptoRankClient.getAirdrops({ limit: 50 }).catch(() => ({ configured: false, data: [] })),
+      defillamaClient.getAirdropRegistryWithProvenance(),
+      defillamaClient.getTokenlessProtocolsWithProvenance(60),
+      cryptoRankClient.getAirdropsWithProvenance({ limit: 50 }),
     ]);
+
+    const airdropRegistry = registryRes.data;
+    const tokenlessProtocols = tokenlessRes.data;
 
     const localAirdrops: AirdropCampaign[] = (localRes.items || []).map((a) => ({
       ...a,
@@ -1043,8 +1067,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
         startTime: startIso,
         endDate: endIso,
         endTime: endIso,
-        recipientCount: 15000,
-        claimedCount: item.isActive ? 4500 : 15000,
+        recipientCount: undefined,
+        claimedCount: undefined,
         ownerAddress: '0x0000000000000000000000000000000000000000',
         officialUrl: item.page,
         externalUrl: item.page,
@@ -1087,8 +1111,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
         ],
         startDate: p.listedAt ? new Date(p.listedAt * 1000).toISOString() : '2024-01-01T00:00:00.000Z',
         startTime: p.listedAt ? new Date(p.listedAt * 1000).toISOString() : '2024-01-01T00:00:00.000Z',
-        recipientCount: Math.min(50000, Math.floor(Math.sqrt((p.tvl || 100000) / 100)) + 500),
-        claimedCount: 0,
+        recipientCount: undefined,
+        claimedCount: undefined,
         ownerAddress: p.address || '0x0000000000000000000000000000000000000000',
         officialUrl: p.url,
         externalUrl: p.url,
@@ -1135,8 +1159,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
         startTime: item.startDate,
         endDate: item.endDate,
         endTime: item.endDate,
-        recipientCount: item.tasksCount ? item.tasksCount * 250 : 5000,
-        claimedCount: 0,
+        recipientCount: undefined,
+        claimedCount: undefined,
         ownerAddress: '0x0000000000000000000000000000000000000000',
         officialUrl: item.links?.find((l: any) => l.type === 'web')?.value || (slug ? `https://cryptorank.io/drophunting/${slug}` : undefined),
         image: item.icon || item.logo || item.image || '/artwork/aether-frames-1.svg',
@@ -1271,8 +1295,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
           startTime: startIso,
           endDate: endIso,
           endTime: endIso,
-          recipientCount: 15000,
-          claimedCount: item.isActive ? 4500 : 15000,
+          recipientCount: undefined,
+          claimedCount: undefined,
           ownerAddress: '0x0000000000000000000000000000000000000000',
           officialUrl: item.page,
           externalUrl: item.page,
@@ -1320,8 +1344,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
           ],
           startDate: found.listedAt ? new Date(found.listedAt * 1000).toISOString() : '2024-01-01T00:00:00.000Z',
           startTime: found.listedAt ? new Date(found.listedAt * 1000).toISOString() : '2024-01-01T00:00:00.000Z',
-          recipientCount: Math.min(50000, Math.floor(Math.sqrt((found.tvl || 100000) / 100)) + 500),
-          claimedCount: 0,
+          recipientCount: undefined,
+          claimedCount: undefined,
           ownerAddress: found.address || '0x0000000000000000000000000000000000000000',
           officialUrl: found.url,
           externalUrl: found.url,
@@ -1372,8 +1396,8 @@ export class HybridAirdropProvider implements IAirdropProvider {
         startTime: item.startDate,
         endDate: item.endDate,
         endTime: item.endDate,
-        recipientCount: item.tasksCount ? item.tasksCount * 250 : 5000,
-        claimedCount: 0,
+        recipientCount: undefined,
+        claimedCount: undefined,
         ownerAddress: '0x0000000000000000000000000000000000000000',
         officialUrl: item.links?.find((l: any) => l.type === 'web')?.value || (slug ? `https://cryptorank.io/drophunting/${slug}` : undefined),
         image: item.icon || item.logo || item.image || '/artwork/aether-frames-1.svg',

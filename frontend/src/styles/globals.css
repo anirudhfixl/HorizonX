@@ -2371,3 +2371,36 @@ body:has(.route-shell.projects-route) {
     zoom: 0.8;
   }
 }
+
+/* =========================================================
+   HORIZONX — Global scrollbar styling
+   ========================================================= */
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: #343443 transparent;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 8px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: #343443;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: #77709c;
+  background-clip: padding-box;
+}

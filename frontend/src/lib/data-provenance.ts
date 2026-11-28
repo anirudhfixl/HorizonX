@@ -104,6 +104,49 @@ export function resolveExternalMarketProvenance(options: {
   });
 }
 
+/**
+ * Resolves per-record market provenance for mixed catalog/external directory items
+ * (e.g. Staking pools, Projects) without collapsing distinct sources into one global badge.
+ */
+export function resolveRecordMarketProvenance(
+  record: {
+    provenance?: MarketDataProvenance;
+    isEcosystem?: boolean;
+    isExternal?: boolean;
+    origin?: string;
+    source?: string;
+  } | null | undefined,
+  defaultExternalProvider = "External Provider"
+): MarketDataProvenance {
+  if (!record) {
+    return createMarketProvenance({
+      status: "UNAVAILABLE",
+      provider: defaultExternalProvider,
+    });
+  }
+  if (record.provenance) {
+    return record.provenance;
+  }
+  const sourceLower = (record.source || "").toLowerCase();
+  if (
+    record.isEcosystem ||
+    record.origin === "ecosystem" ||
+    record.origin === "session" ||
+    sourceLower.includes("simulated") ||
+    sourceLower.includes("horizonx") ||
+    !record.isExternal
+  ) {
+    return createMarketProvenance({
+      status: "SIMULATED",
+      provider: "HorizonX Ecosystem",
+    });
+  }
+  return createMarketProvenance({
+    status: "LIVE",
+    provider: record.source || defaultExternalProvider,
+  });
+}
+
 export interface ProvenanceMeta {
   /** Short label shown in the badge. */
   label: string;

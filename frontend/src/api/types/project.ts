@@ -1,4 +1,5 @@
 import type { LifecycleStatus, VerificationStatus, FilterParams, SortParams } from './common';
+import type { MarketDataProvenance } from '../../lib/data-provenance';
 
 export interface Project {
   id: string;
@@ -33,6 +34,7 @@ export interface Project {
   isExternal?: boolean;
   origin?: 'ecosystem' | 'external' | 'session';
   source?: string;
+  provenance?: MarketDataProvenance;
   defillamaId?: string;
   geckoId?: string;
   cmcId?: number | string;

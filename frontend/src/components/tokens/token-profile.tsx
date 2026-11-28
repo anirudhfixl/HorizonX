@@ -36,7 +36,7 @@ interface TokenProfileProps {
 const NOT_PUBLISHED = "—";
 
 /** Compact currency; missing values are shown as an em dash instead of $0.00. */
-export function formatMoney(val?: number): string {
+export function formatMoney(val?: number | null): string {
   if (val === undefined || val === null || Number.isNaN(val)) return NOT_PUBLISHED;
   if (val >= 1e9) return `$${(val / 1e9).toFixed(2)}B`;
   if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`;
@@ -186,7 +186,7 @@ export function TokenProfile({
     },
     { label: "Market cap (Simulated)", value: formatMoney(market?.marketCap) },
     { label: "24h volume (Simulated)", value: formatMoney(market?.volume24h) },
-    { label: "Liquidity (Simulated)", value: formatMoney(market?.liquidity) },
+    { label: "Liquidity", value: market?.liquidity != null ? formatMoney(market.liquidity) : "Unavailable" },
   ];
 
   return (

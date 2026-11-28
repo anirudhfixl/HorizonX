@@ -12,6 +12,9 @@ export interface ExchangeOrderBook {
   asks: ExchangeOrderBookEntry[];
   lastPrice: number;
   spread: number;
+  isSimulated?: boolean;
+  provenance?: 'SIMULATED' | 'LIVE';
+  disclaimer?: string;
 }
 
 export interface ExchangeTrade {

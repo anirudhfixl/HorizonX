@@ -29,7 +29,7 @@ export function useRailScroll<T extends HTMLElement>() {
       el.removeEventListener("scroll", measure);
       ro?.disconnect();
     };
-  });
+  }, [measure]);
 
   const page = useCallback((direction: 1 | -1) => {
     const el = ref.current;
@@ -52,12 +52,32 @@ export function useAutoDrift(el: HTMLElement | null, userPaused: boolean, speed 
     let raf = 0;
     let last = performance.now();
     let pos = el.scrollLeft;
+    let maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
     let dir: 1 | -1 = 1;
     let holdUntil = 0;
     let hovering = false;
     let focused = false;
     let touching = false;
+    let inView = true;
     let manualUntil = 0;
+
+    const updateMaxScroll = () => {
+      maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    };
+
+    const schedule = () => {
+      if (!raf && inView && !document.hidden) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    const stop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
 
     const markManual = () => { manualUntil = performance.now() + 4000; };
     const onEnter = () => { hovering = true; };
@@ -70,20 +90,37 @@ export function useAutoDrift(el: HTMLElement | null, userPaused: boolean, speed 
       // A scroll position we did not set means the user moved it.
       if (Math.abs(el.scrollLeft - Math.round(pos)) > 2) { pos = el.scrollLeft; markManual(); }
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else schedule();
+    };
 
     const tick = (now: number) => {
+      raf = 0;
+      if (!inView || document.hidden) return;
       const dt = Math.min(64, now - last);
       last = now;
-      const max = el.scrollWidth - el.clientWidth;
-      const idle = !hovering && !focused && !touching && now > manualUntil && now > holdUntil && !document.hidden && max > 4;
+      const idle = !hovering && !focused && !touching && now > manualUntil && now > holdUntil && maxScroll > 4;
       if (idle) {
         pos += dir * (speed * dt) / 1000;
-        if (pos >= max) { pos = max; dir = -1; holdUntil = now + 1800; }
+        if (pos >= maxScroll) { pos = maxScroll; dir = -1; holdUntil = now + 1800; }
         else if (pos <= 0) { pos = 0; dir = 1; holdUntil = now + 1800; }
         el.scrollLeft = Math.round(pos);
       }
       raf = requestAnimationFrame(tick);
     };
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateMaxScroll) : null;
+    ro?.observe(el);
+
+    const io = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver((entries) => {
+          inView = entries[0]?.isIntersecting ?? true;
+          if (inView) schedule();
+          else stop();
+        }, { threshold: 0 })
+      : null;
+    io?.observe(el);
 
     el.addEventListener("pointerenter", onEnter);
     el.addEventListener("pointerleave", onLeave);
@@ -94,9 +131,13 @@ export function useAutoDrift(el: HTMLElement | null, userPaused: boolean, speed 
     el.addEventListener("pointercancel", onUp);
     el.addEventListener("wheel", markManual, { passive: true });
     el.addEventListener("scroll", onScroll, { passive: true });
-    raf = requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    schedule();
     return () => {
-      cancelAnimationFrame(raf);
+      stop();
+      ro?.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       el.removeEventListener("pointerenter", onEnter);
       el.removeEventListener("pointerleave", onLeave);
       el.removeEventListener("focusin", onFocusIn);

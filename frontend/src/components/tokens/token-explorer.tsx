@@ -104,7 +104,7 @@ export function TokenExplorer({ mode = "canonical" }: TokenExplorerProps) {
           price: 0.1,
           priceChange24h: 0,
           volume24h: 0,
-          liquidity: 0,
+          liquidity: null,
           marketCap: 0,
           isLive: false,
         },

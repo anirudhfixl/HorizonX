@@ -34,11 +34,42 @@ function getQueryParams(req: any): Record<string, string> {
   return params;
 }
 
+function resolveCorsOrigin(req?: any): string | null {
+  const origin = req?.headers?.origin;
+  if (!origin || typeof origin !== 'string') return null;
+
+  const configured = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (process.env.APP_URL) configured.push(process.env.APP_URL.trim());
+  if (process.env.VERCEL_URL) configured.push(`https://${process.env.VERCEL_URL.trim()}`);
+
+  if (configured.includes(origin)) return origin;
+
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    return origin;
+  }
+
+  const host = req?.headers?.host;
+  if (host) {
+    try {
+      const parsed = new URL(origin);
+      if (parsed.host === host) return origin;
+    } catch {
+      // ignore invalid origin
+    }
+  }
+
+  return null;
+}
+
 function sendResponse(
   res: any,
   status: number,
   body: any,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  req?: any
 ) {
   for (const [key, value] of Object.entries(headers)) {
     try {
@@ -49,7 +80,11 @@ function sendResponse(
   }
 
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigin = resolveCorsOrigin(req ?? res?.req);
+  if (allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
 
@@ -142,9 +177,21 @@ async function fetchFromCryptoRank(
 }
 
 export async function handleCryptoRankRequest(req: any, res: any) {
+  if (res && typeof res === 'object' && !res.req) {
+    try {
+      res.req = req;
+    } catch {
+      // ignore if res is frozen
+    }
+  }
+
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    const allowedOrigin = resolveCorsOrigin(req);
+    if (allowedOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Requested-With');
     res.statusCode = 204;

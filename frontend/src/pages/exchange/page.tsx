@@ -11,12 +11,12 @@ export default function ExchangeDashboardPage() {
   const { data: tokens = [] } = useTokens();
   const { data: overview } = useExchangeOverview();
 
-  const volumeDisplay = overview?.volume24h
+  const volumeDisplay = overview?.volume24h != null
     ? `$${(overview.volume24h / 1_000_000).toFixed(2)}M`
-    : "$12,410,000";
-  const liquidityDisplay = overview?.totalLiquidity
+    : "Unavailable";
+  const liquidityDisplay = overview?.totalLiquidity != null
     ? `$${(overview.totalLiquidity / 1_000_000).toFixed(2)}M`
-    : "$38,600,000";
+    : "Unavailable";
   const topGainerDisplay = overview?.topGainer
     ? `+${overview.topGainer.changePercent ?? 14.2}%`
     : "+14.2%";
@@ -98,7 +98,9 @@ export default function ExchangeDashboardPage() {
                     ${((token.market.volume24h || 0) / 1000000).toFixed(2)}M
                   </td>
                   <td className="px-4 py-3.5 font-mono text-muted-foreground">
-                    ${((token.market.liquidity || 0) / 1000000).toFixed(2)}M
+                    {token.market.liquidity != null
+                      ? `$${(token.market.liquidity / 1000000).toFixed(2)}M`
+                      : "Unavailable"}
                   </td>
                   <td className="px-4 py-3.5 text-right">
                     <Button asChild size="sm" variant="outline" className="h-7 text-xs border-border/60">

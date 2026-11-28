@@ -993,7 +993,7 @@ class LocalMarketProvider implements IMarketProvider, IExchangeProvider {
           case 'volume24h':
             return order * (a.volume24h - b.volume24h);
           case 'liquidity':
-            return order * (a.liquidity - b.liquidity);
+            return order * ((a.liquidity ?? 0) - (b.liquidity ?? 0));
           default:
             return 0;
         }
@@ -1060,6 +1060,9 @@ class LocalMarketProvider implements IMarketProvider, IExchangeProvider {
       asks,
       lastPrice: price,
       spread: Number((price * 0.01).toFixed(4)),
+      isSimulated: true,
+      provenance: 'SIMULATED',
+      disclaimer: 'Simulated order book depth for demonstration only. Bids and asks are not live or executable orders.',
     };
   }
 

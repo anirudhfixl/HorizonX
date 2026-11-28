@@ -2,7 +2,7 @@ import type { FilterParams, SortParams } from './common';
 
 export interface MarketOverview {
   volume24h: number;
-  totalLiquidity: number;
+  totalLiquidity: number | null;
   topGainer: {
     symbol: string;
     changePercent: number;
@@ -25,7 +25,7 @@ export interface MarketPair {
   price: number;
   priceChange24h: number;
   volume24h: number;
-  liquidity: number;
+  liquidity: number | null;
   high24h?: number;
   low24h?: number;
   category?: string;

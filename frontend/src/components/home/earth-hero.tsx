@@ -31,70 +31,92 @@ function Arrow() {
 }
 
 export function EarthHero() {
-  const videoA = useRef<HTMLVideoElement>(null);
-  const videoB = useRef<HTMLVideoElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    const first = videoA.current;
-    const second = videoB.current;
-    if (!first || !second) return;
+    const section = sectionRef.current;
+    const video = videoRef.current;
+    if (!section || !video) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) {
-      first.pause();
-      second.pause();
-      try { first.currentTime = 0; } catch { }
+      video.pause();
+      try { video.currentTime = 0; } catch { }
       return;
     }
 
-    const fade = 1.4;
-    let current = first;
-    let next = second;
-    let swapping = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const fadeLeadSeconds = 0.7;
+    let isFading = false;
+    let inView = true;
 
-    const play = (video: HTMLVideoElement) => {
+    const play = () => {
+      if (!inView || document.hidden) return;
       const result = video.play();
       if (result && typeof result.catch === "function") result.catch(() => undefined);
     };
 
-    const tick = () => {
-      if (swapping || !Number.isFinite(current.duration) || !current.duration) return;
-      if (current.duration - current.currentTime > fade) return;
-      swapping = true;
-      const outgoing = current;
-      try { next.currentTime = 0; } catch { }
-      play(next);
-      next.classList.add("earth-hero__video--active");
-      outgoing.classList.remove("earth-hero__video--active");
-      current = next;
-      next = outgoing;
-      timer = setTimeout(() => {
-        outgoing.pause();
-        try { outgoing.currentTime = 0; } catch { }
-        swapping = false;
-      }, fade * 1000 + 100);
+    const syncPlayback = () => {
+      if (inView && !document.hidden) play();
+      else video.pause();
     };
 
-    first.addEventListener("timeupdate", tick);
-    second.addEventListener("timeupdate", tick);
-    play(first);
+    const onTimeUpdate = () => {
+      if (!Number.isFinite(video.duration) || !video.duration) return;
+      const remaining = video.duration - video.currentTime;
+      if (remaining <= fadeLeadSeconds && !isFading) {
+        isFading = true;
+        video.classList.remove("earth-hero__video--active");
+      } else if (remaining > fadeLeadSeconds && video.currentTime < fadeLeadSeconds && isFading) {
+        isFading = false;
+        video.classList.add("earth-hero__video--active");
+      }
+    };
+
+    const onSeeked = () => {
+      if (isFading && video.currentTime < fadeLeadSeconds) {
+        isFading = false;
+        video.classList.add("earth-hero__video--active");
+      }
+    };
+
+    const io = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(
+          (entries) => {
+            inView = entries[0]?.isIntersecting ?? true;
+            syncPlayback();
+          },
+          { threshold: 0 }
+        )
+      : null;
+    io?.observe(section);
+
+    document.addEventListener("visibilitychange", syncPlayback);
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("seeked", onSeeked);
+    play();
     return () => {
-      first.removeEventListener("timeupdate", tick);
-      second.removeEventListener("timeupdate", tick);
-      if (timer) clearTimeout(timer);
-      first.pause();
-      second.pause();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", syncPlayback);
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("seeked", onSeeked);
+      video.pause();
     };
   }, []);
 
   return (
-    <section className="earth-hero" aria-labelledby="earth-hero-title">
+    <section ref={sectionRef} className="earth-hero" aria-labelledby="earth-hero-title">
       <div className="earth-hero__media" aria-hidden="true">
-        <video ref={videoA} className="earth-hero__video earth-hero__video--active" autoPlay muted loop playsInline preload="auto" poster={POSTER_URL}>
-          <source src={VIDEO_URL} type="video/mp4" />
-        </video>
-        <video ref={videoB} className="earth-hero__video" muted loop playsInline preload="auto" poster={POSTER_URL}>
+        <video
+          ref={videoRef}
+          className="earth-hero__video earth-hero__video--active"
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster={POSTER_URL}
+        >
           <source src={VIDEO_URL} type="video/mp4" />
         </video>
         <div className="earth-hero__shade" />
@@ -191,7 +213,7 @@ export function EarthHero() {
         .earth-hero__actions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:11px; margin-top:31px; }
         .earth-hero__button { transition:transform .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease; }
         .earth-hero__button:hover { transform:translateY(-2px); }
-        @keyframes hero-in { from { opacity:0; transform:translateY(22px); filter:blur(5px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
+        @keyframes hero-in { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
         @media(max-width:640px) {
           .earth-hero { height:min(780px,100svh); min-height:680px; margin-top:.5rem; }
           .earth-hero__video { object-position:52% 48%; }

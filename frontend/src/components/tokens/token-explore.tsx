@@ -297,7 +297,7 @@ export function TokenExplore() {
     { key: "change", header: "24h", sortable: true, align: "end", cell: (t) => <ChangeCell value={t.market.priceChange24h} /> },
     { key: "cap", header: "Market cap", sortable: true, align: "end", hideBelow: "sm", cell: (t) => usdCompact(t.market.marketCap) },
     { key: "volume", header: "Volume 24h", sortable: true, align: "end", hideBelow: "md", cell: (t) => usdCompact(t.market.volume24h) },
-    { key: "liquidity", header: "Liquidity", sortable: true, align: "end", hideBelow: "lg", cell: (t) => usdCompact(t.market.liquidity) },
+    { key: "liquidity", header: "Liquidity", sortable: true, align: "end", hideBelow: "lg", cell: (t) => (t.market.liquidity != null ? usdCompact(t.market.liquidity) : "Unavailable") },
     { key: "network", header: "Network", hideBelow: "md", cell: (t) => <span className="mx-muted">{t.network}</span> },
     {
       key: "trend",

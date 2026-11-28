@@ -23,7 +23,7 @@ export function AppShell() {
   return (
     <div
       data-theme={theme}
-      className={`route-shell relative min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-primary/25 selection:text-primary-foreground transition-colors duration-300${isHomeRoute ? " home-route" : ""}${isExploreRoute ? " explore-route" : ""}${isProjectsRoute ? " projects-route" : ""}`}
+      className={`route-shell relative min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-primary/25 selection:text-primary-foreground${isHomeRoute ? " home-route" : ""}${isExploreRoute ? " explore-route" : ""}${isProjectsRoute ? " projects-route" : ""}`}
     >
       <ScrollToTop />
 
@@ -32,7 +32,7 @@ export function AppShell() {
       </Suspense>
 
       <main className={`route-main min-w-0 ${isTokenDetailRoute ? "flex-none" : "flex-1"} ${isHomeRoute ? "pt-0" : "pt-[84px] sm:pt-[84px]"} pb-0`}>
-        <div key={isTokenDetailRoute ? "token-detail-workspace" : pathname} className="route-page-transition">
+        <div className="route-page-transition">
           <Suspense
             fallback={
               <div className="route-suspense-fallback" aria-label="Loading page">

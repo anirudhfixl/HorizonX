@@ -178,7 +178,7 @@ export function InstantSwapWidget({ token }: { token: TokenWithMarket }) {
         <div className="flex justify-between">
           <span>Pool Liquidity</span>
           <span className="font-mono text-foreground font-medium">
-            {token.market.liquidity ? usdCompact(token.market.liquidity) : "—"}
+            {token.market.liquidity != null ? usdCompact(token.market.liquidity) : "Unavailable"}
           </span>
         </div>
       </div>
@@ -412,7 +412,7 @@ export function TokenDetail({ token }: { token: TokenWithMarket }) {
             <div><dt>Market cap</dt><dd>{usdCompact(cap)}<small>{token.market?.isLive && rank > 0 ? `Rank #${rank} Global Market Cap` : `Rank ${rank || 1} of ${TOKEN_CATALOG.length}`}</small></dd></div>
             <div><dt>Fully diluted</dt><dd>{totalSupply ? usdCompact(fdv) : "—"}<small>Price × total supply</small></dd></div>
             <div><dt>Volume 24h</dt><dd>{usdCompact(volume)}<small>{turnover.toFixed(1)}% of market cap</small></dd></div>
-            <div><dt>Liquidity</dt><dd>{usdCompact(num(token.market.liquidity))}<small>{cap ? `${((num(token.market.liquidity) / cap) * 100).toFixed(1)}% of market cap` : ""}</small></dd></div>
+            <div><dt>Liquidity</dt><dd>{token.market.liquidity != null ? usdCompact(token.market.liquidity) : "Unavailable"}<small>{token.market.liquidity != null && cap ? `${((token.market.liquidity / cap) * 100).toFixed(1)}% of market cap` : "Not reported by provider"}</small></dd></div>
           </dl>
 
           <section className="td-tabs" aria-label="Token information">

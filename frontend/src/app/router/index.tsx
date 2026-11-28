@@ -3,9 +3,6 @@ import { createBrowserRouter, Navigate, useParams, type RouteObject } from "reac
 import { AppShell } from "@/components/layout/app-shell";
 import RouteError from "@/pages/error/page";
 import NotFoundPage from "@/pages/not-found/page";
-import TokenDetailPage from "@/pages/tokens/_id/page";
-import TokenActivityPage from "@/pages/tokens/_id/activity/page";
-import TokenContractPage from "@/pages/tokens/_id/contract/page";
 
 type PageModule = { default: ComponentType };
 
@@ -84,9 +81,9 @@ export const routes: RouteObject[] = [
             path: "tokens/:id",
             ...page(() => import("@/pages/tokens/_id/layout")),
             children: [
-              { index: true, element: <TokenDetailPage /> },
-              { path: "activity", element: <TokenActivityPage /> },
-              { path: "contract", element: <TokenContractPage /> },
+              { index: true, ...page(() => import("@/pages/tokens/_id/page")) },
+              { path: "activity", ...page(() => import("@/pages/tokens/_id/activity/page")) },
+              { path: "contract", ...page(() => import("@/pages/tokens/_id/contract/page")) },
             ],
           },
           { path: "tokens/create", ...page(() => import("@/pages/tokens/create/page")) },

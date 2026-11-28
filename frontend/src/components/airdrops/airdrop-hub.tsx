@@ -548,7 +548,7 @@ export function AirdropHub() {
                       const project = campaign.projectId ? projectMap.get(campaign.projectId) : undefined;
                       const progress = calculateClaimProgress(campaign.claimedCount, campaign.recipientCount);
                       return (
-                        <Link to={`/airdrops/campaigns/${campaign.id}`} className={cn("airdrop-dashboard-featured-card", `accent-${index % 3}`)} key={campaign.id}>
+                        <Link to={`/airdrops/campaigns/${campaign.id}`} className={cn("airdrop-dashboard-featured-card", `accent-${index % 3}`)} key={index >= featuredCampaigns.length ? `${campaign.id}-loop` : campaign.id}>
                           <div className="airdrop-dashboard-featured-card__top">
                             <span className="airdrop-dashboard-featured__symbol">{token?.symbol?.slice(0, 4) || String(campaign.tokenId || "AIR").slice(0, 3).toUpperCase()}</span>
                             <StatusBadge status={campaign.status} />

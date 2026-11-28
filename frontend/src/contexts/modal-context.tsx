@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
 
 export type ModalType =
   | "CONNECT_WALLET"
@@ -58,6 +58,9 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
     }
   }, [activeModal]);
 
+  const activeModalRef = useRef<ModalType | null>(activeModal);
+  activeModalRef.current = activeModal;
+
   // Keyboard shortcut: Cmd+K / Ctrl+K opens command palette
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -65,25 +68,28 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setActiveModal((current) => (current === "COMMAND_PALETTE" ? null : "COMMAND_PALETTE"));
       }
-      if (e.key === "Escape" && activeModal) {
+      if (e.key === "Escape" && activeModalRef.current) {
         closeModal();
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeModal, closeModal]);
+  }, [closeModal]);
+
+  const value = useMemo<ModalContextType>(
+    () => ({
+      activeModal,
+      modalProps,
+      openModal,
+      closeModal,
+      isOpen,
+    }),
+    [activeModal, modalProps, openModal, closeModal, isOpen]
+  );
 
   return (
-    <ModalContext.Provider
-      value={{
-        activeModal,
-        modalProps,
-        openModal,
-        closeModal,
-        isOpen,
-      }}
-    >
+    <ModalContext.Provider value={value}>
       {children}
     </ModalContext.Provider>
   );

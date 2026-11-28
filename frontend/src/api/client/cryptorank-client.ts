@@ -5,7 +5,12 @@
  */
 
 import { MemoryCache } from './cache';
-import { createTimeoutSignal } from './request';
+import { ApiError, createTimeoutSignal, normalizeError } from './request';
+import {
+  createMarketProvenance,
+  resolveExternalMarketProvenance,
+  type MarketDataProvenance,
+} from '../../lib/data-provenance';
 
 export interface CryptoRankStatus {
   success: boolean;
@@ -87,11 +92,11 @@ export class CryptoRankClient {
   private readonly timeoutMs = 15000;
   private readonly proxyUrl = '/api/cryptorank';
 
-  private async fetchProxy<T>(
+  private async fetchProxyStrict<T>(
     endpoint: string,
     params: Record<string, any> = {},
     ttlMs = this.defaultTtlMs
-  ): Promise<T> {
+  ): Promise<{ data: T; provenance: MarketDataProvenance }> {
     const searchParams = new URLSearchParams();
     searchParams.set('action', endpoint);
     for (const [key, value] of Object.entries(params)) {
@@ -100,17 +105,8 @@ export class CryptoRankClient {
       }
     }
 
-    const cacheKey = `cryptorank:${endpoint}?${searchParams.toString()}`;
-    const cached = this.cache.getWithMeta<T>(cacheKey);
-    if (cached !== null) {
-      const data = cached.data as Record<string, unknown> | null;
-      if (data && typeof data === 'object' && !Array.isArray(data)) {
-        return { ...data, isStale: Boolean(data.isStale) || cached.isFromCache } as unknown as T;
-      }
-      return cached.data;
-    }
-
-    return this.cache.dedupe(
+    const cacheKey = `cryptorank:strict:${endpoint}?${searchParams.toString()}`;
+    const cacheResult = await this.cache.dedupeWithMeta<T>(
       cacheKey,
       async () => {
         const { signal, cleanup } = createTimeoutSignal(this.timeoutMs);
@@ -122,7 +118,6 @@ export class CryptoRankClient {
           });
 
           if (!res.ok) {
-            // Fallback to /api/market?action=cryptorank-...
             const fallbackUrl = `/api/market?action=cryptorank-${endpoint}&${searchParams.toString()}`;
             const fallbackRes = await fetch(fallbackUrl, {
               headers: { Accept: 'application/json' },
@@ -131,37 +126,168 @@ export class CryptoRankClient {
 
             if (!fallbackRes.ok) {
               const errData = await res.json().catch(() => ({}));
-              return {
-                success: false,
-                configured: false,
-                provider: 'CryptoRank v3',
-                error: errData.error || 'NETWORK_ERROR',
-                message: errData.message || `Proxy responded with HTTP ${res.status}`,
-                data: [],
-                meta: { total: 0 },
-              } as unknown as T;
+              throw new ApiError(
+                errData.message || `CryptoRank proxy responded with HTTP ${res.status}`,
+                res.status,
+                errData.error || 'CRYPTORANK_PROXY_ERROR',
+                errData
+              );
             }
 
             return (await fallbackRes.json()) as T;
           }
 
           return (await res.json()) as T;
-        } catch (err: any) {
-          return {
-            success: false,
-            configured: false,
-            provider: 'CryptoRank v3',
-            error: 'FETCH_ERROR',
-            message: err?.message || 'Failed to communicate with CryptoRank proxy.',
-            data: [],
-            meta: { total: 0 },
-          } as unknown as T;
+        } catch (err) {
+          throw normalizeError(err);
         } finally {
           cleanup();
         }
       },
       ttlMs
     );
+
+    const raw = cacheResult.data as Record<string, unknown> | null;
+    const isStale = Boolean(raw && typeof raw === 'object' && raw.isStale);
+    const fromCache = cacheResult.isFromCache || Boolean(raw && typeof raw === 'object' && raw.fromCache);
+
+    return {
+      data: cacheResult.data,
+      provenance: resolveExternalMarketProvenance({
+        provider: 'CryptoRank v3',
+        isFromCache: fromCache,
+        isStale,
+        retrievedAt: cacheResult.cachedAt,
+        ttlMs,
+      }),
+    };
+  }
+
+  private async fetchProxy<T>(
+    endpoint: string,
+    params: Record<string, any> = {},
+    ttlMs = this.defaultTtlMs
+  ): Promise<T> {
+    try {
+      const res = await this.fetchProxyStrict<T>(endpoint, params, ttlMs);
+      return res.data;
+    } catch (err: any) {
+      return {
+        success: false,
+        configured: false,
+        unavailable: true,
+        provider: 'CryptoRank v3',
+        error: err?.code || 'FETCH_ERROR',
+        message: err?.message || 'Failed to communicate with CryptoRank proxy.',
+        data: [],
+        meta: { total: 0 },
+      } as unknown as T;
+    }
+  }
+
+  /**
+   * Provenance-aware CryptoRank airdrops fetch. Propagates UNAVAILABLE provenance on proxy failure.
+   */
+  async getAirdropsWithProvenance(options: {
+    limit?: number;
+    page?: number;
+    status?: string;
+    search?: string;
+  } = {}): Promise<{
+    data: CryptoRankAirdropRaw[];
+    configured: boolean;
+    planRestricted?: boolean;
+    provenance: MarketDataProvenance;
+  }> {
+    try {
+      const res = await this.fetchProxyStrict<{
+        success: boolean;
+        configured: boolean;
+        planRestricted?: boolean;
+        data: CryptoRankAirdropRaw[];
+        message?: string;
+      }>('airdrops', options);
+      if (!res.data.configured) {
+        return {
+          data: [],
+          configured: false,
+          planRestricted: res.data.planRestricted,
+          provenance: createMarketProvenance({
+            status: 'UNAVAILABLE',
+            provider: 'CryptoRank v3',
+            errorMessage: res.data.message || 'CryptoRank API key is not configured.',
+          }),
+        };
+      }
+      return {
+        data: res.data.data || [],
+        configured: true,
+        planRestricted: res.data.planRestricted,
+        provenance: res.provenance,
+      };
+    } catch (err: any) {
+      return {
+        data: [],
+        configured: false,
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'CryptoRank v3',
+          errorMessage: err?.message || 'CryptoRank proxy unavailable.',
+        }),
+      };
+    }
+  }
+
+  /**
+   * Provenance-aware CryptoRank public sales fetch. Propagates UNAVAILABLE provenance on proxy failure.
+   */
+  async getPublicSalesWithProvenance(options: {
+    limit?: number;
+    page?: number;
+    status?: string;
+  } = {}): Promise<{
+    data: CryptoRankPublicSaleRaw[];
+    configured: boolean;
+    planRestricted?: boolean;
+    provenance: MarketDataProvenance;
+  }> {
+    try {
+      const res = await this.fetchProxyStrict<{
+        success: boolean;
+        configured: boolean;
+        planRestricted?: boolean;
+        data: CryptoRankPublicSaleRaw[];
+        message?: string;
+      }>('public-sales', options);
+      if (!res.data.configured) {
+        return {
+          data: [],
+          configured: false,
+          planRestricted: res.data.planRestricted,
+          provenance: createMarketProvenance({
+            status: 'UNAVAILABLE',
+            provider: 'CryptoRank v3',
+            errorMessage: res.data.message || 'CryptoRank API key is not configured.',
+          }),
+        };
+      }
+      return {
+        data: res.data.data || [],
+        configured: true,
+        planRestricted: res.data.planRestricted,
+        provenance: res.provenance,
+      };
+    } catch (err: any) {
+      return {
+        data: [],
+        configured: false,
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'CryptoRank v3',
+          errorMessage: err?.message || 'CryptoRank proxy unavailable.',
+        }),
+      };
+    }
   }
 
   /**

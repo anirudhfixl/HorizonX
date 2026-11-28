@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MarketProvenanceBadge } from "@/components/shared/provenance-badge";
 import { DataArtwork } from "@/components/shared/data-artwork";
+import { resolveRecordMarketProvenance } from "@/lib/data-provenance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useProjects, useTokens, type Project, type Token } from "@/api";
@@ -485,7 +487,10 @@ export function ProjectDirectory({ mode = "canonical" }: ProjectDirectoryProps) 
                               )}
                             </p>
                           </div>
-                          <ProjectStatusText status={proj.status} />
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <MarketProvenanceBadge provenance={resolveRecordMarketProvenance(proj, "DefiLlama Protocols")} />
+                            <ProjectStatusText status={proj.status} />
+                          </div>
                         </div>
 
                         <p className="line-clamp-2 min-h-[3rem] text-sm leading-relaxed text-muted-foreground">
@@ -601,7 +606,10 @@ export function ProjectDirectory({ mode = "canonical" }: ProjectDirectoryProps) 
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <MarketProvenanceBadge provenance={resolveRecordMarketProvenance(proj, "DefiLlama Protocols")} />
                             <ProjectStatusText status={proj.status} />
+                          </div>
                             <VerificationMark status={proj.verificationStatus} compact />
                           </div>
                         </td>

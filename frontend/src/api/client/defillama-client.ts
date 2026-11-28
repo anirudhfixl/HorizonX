@@ -245,47 +245,89 @@ export class DefiLlamaClient {
   }
 
   /**
-   * Fetches the official DefiLlama airdrop registry of tracked snapshot airdrops.
+   * Fetches the official DefiLlama airdrop registry of tracked snapshot airdrops with explicit provenance.
    */
-  async getAirdropRegistry(): Promise<Record<string, DefiLlamaAirdropEntry>> {
+  async getAirdropRegistryWithProvenance(): Promise<{
+    data: Record<string, DefiLlamaAirdropEntry>;
+    provenance: MarketDataProvenance;
+  }> {
     const cacheKey = 'defillama:airdrop-registry';
-    return globalCache.dedupe(
-      cacheKey,
-      async () => {
-        try {
-          const res = await this.fetchJsonWithTimeout(this.airdropRegistryUrl);
-          if (!res.ok) {
-            throw new ApiError(`DefiLlama airdrop registry HTTP ${res.status}`, res.status, 'DEFILLAMA_AIRDROP_ERROR');
+    try {
+      const res = await globalCache.dedupeWithMeta(
+        cacheKey,
+        async () => {
+          const response = await this.fetchJsonWithTimeout(this.airdropRegistryUrl);
+          if (!response.ok) {
+            throw new ApiError(
+              `DefiLlama airdrop registry HTTP ${response.status}`,
+              response.status,
+              'DEFILLAMA_AIRDROP_ERROR'
+            );
           }
-          const data: Record<string, DefiLlamaAirdropEntry> = await res.json();
-          return data || {};
-        } catch (err) {
-          console.warn('[DefiLlamaClient] Could not fetch airdrop registry:', (err as Error).message);
-          return {};
-        }
-      },
-      300000 // 5 minutes TTL
-    );
+          const data: Record<string, DefiLlamaAirdropEntry> = await response.json();
+          if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            throw new ApiError(
+              'DefiLlama airdrop registry response is invalid',
+              502,
+              'DEFILLAMA_INVALID_RESPONSE'
+            );
+          }
+          return data;
+        },
+        300000 // 5 minutes TTL
+      );
+
+      return {
+        data: res.data,
+        provenance: resolveExternalMarketProvenance({
+          provider: 'DefiLlama Airdrop Registry',
+          isFromCache: res.isFromCache,
+          retrievedAt: res.cachedAt,
+          ttlMs: 300000,
+        }),
+      };
+    } catch (err) {
+      const msg = (err as Error).message;
+      console.warn('[DefiLlamaClient] Could not fetch airdrop registry:', msg);
+      return {
+        data: {},
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'DefiLlama Airdrop Registry',
+          errorMessage: msg,
+        }),
+      };
+    }
+  }
+
+  async getAirdropRegistry(): Promise<Record<string, DefiLlamaAirdropEntry>> {
+    const res = await this.getAirdropRegistryWithProvenance();
+    return res.data;
   }
 
   /**
-   * Fetches tokenless protocols from DefiLlama that are candidates for retroactive airdrops.
+   * Fetches tokenless protocols from DefiLlama that are candidates for retroactive airdrops with explicit provenance.
    */
-  async getTokenlessProtocols(limit = 60): Promise<DefiLlamaProtocolRaw[]> {
+  async getTokenlessProtocolsWithProvenance(limit = 60): Promise<{
+    data: DefiLlamaProtocolRaw[];
+    provenance: MarketDataProvenance;
+  }> {
     const cacheKey = `defillama:tokenless:limit:${limit}`;
-    return globalCache.dedupe(
-      cacheKey,
-      async () => {
-        try {
-          const res = await this.fetchJsonWithTimeout(this.protocolsUrl);
-          if (!res.ok) {
-            throw new ApiError(`DefiLlama returned HTTP ${res.status}`, res.status, 'DEFILLAMA_HTTP_ERROR');
+    try {
+      const res = await globalCache.dedupeWithMeta(
+        cacheKey,
+        async () => {
+          const response = await this.fetchJsonWithTimeout(this.protocolsUrl);
+          if (!response.ok) {
+            throw new ApiError(`DefiLlama returned HTTP ${response.status}`, response.status, 'DEFILLAMA_HTTP_ERROR');
           }
-          const list: DefiLlamaProtocolRaw[] = await res.json();
-          if (!Array.isArray(list)) return [];
+          const list: DefiLlamaProtocolRaw[] = await response.json();
+          if (!Array.isArray(list)) {
+            throw new ApiError('DefiLlama tokenless protocols response is not an array', 502, 'DEFILLAMA_INVALID_RESPONSE');
+          }
 
           // Exclude CEXs and zero-TVL entries; filter for tokenless protocols (no symbol or symbol is '-')
-          const tokenless = list
+          return list
             .filter((p) => {
               if (p.category === 'CEX') return false;
               if ((p.tvl ?? 0) <= 0) return false;
@@ -294,15 +336,36 @@ export class DefiLlamaClient {
             })
             .sort((a, b) => (b.tvl ?? 0) - (a.tvl ?? 0))
             .slice(0, limit);
+        },
+        300000 // 5 minutes TTL
+      );
 
-          return tokenless;
-        } catch (err) {
-          console.warn('[DefiLlamaClient] Could not fetch tokenless protocols:', (err as Error).message);
-          return [];
-        }
-      },
-      300000 // 5 minutes TTL
-    );
+      return {
+        data: res.data,
+        provenance: resolveExternalMarketProvenance({
+          provider: 'DefiLlama Tokenless Protocols',
+          isFromCache: res.isFromCache,
+          retrievedAt: res.cachedAt,
+          ttlMs: 300000,
+        }),
+      };
+    } catch (err) {
+      const msg = (err as Error).message;
+      console.warn('[DefiLlamaClient] Could not fetch tokenless protocols:', msg);
+      return {
+        data: [],
+        provenance: createMarketProvenance({
+          status: 'UNAVAILABLE',
+          provider: 'DefiLlama Tokenless Protocols',
+          errorMessage: msg,
+        }),
+      };
+    }
+  }
+
+  async getTokenlessProtocols(limit = 60): Promise<DefiLlamaProtocolRaw[]> {
+    const res = await this.getTokenlessProtocolsWithProvenance(limit);
+    return res.data;
   }
 }
 

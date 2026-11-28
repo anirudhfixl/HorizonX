@@ -1,4 +1,5 @@
 import type { LifecycleStatus, FilterParams, SortParams } from './common';
+import type { MarketDataProvenance } from '../../lib/data-provenance';
 
 export interface StakingPool {
   id: string;
@@ -35,6 +36,7 @@ export interface StakingPool {
   isExternal?: boolean;
   origin?: 'ecosystem' | 'external' | 'session';
   source?: string;
+  provenance?: MarketDataProvenance;
   apyBase?: number;
   apyReward?: number;
   underlyingTokens?: string[];

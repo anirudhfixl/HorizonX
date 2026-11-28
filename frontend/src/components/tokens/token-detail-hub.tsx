@@ -622,7 +622,7 @@ contract ${contractName} is ERC20, ERC20Burnable, ERC20Permit, Ownable {
                   <div>
                     <span className="text-muted-foreground">DEX Liquidity</span>
                     <p className="font-mono font-semibold text-foreground text-sm">
-                      {formatCurrency(token.market?.liquidity)}
+                      {token.market?.liquidity != null ? formatCurrency(token.market.liquidity) : "Unavailable"}
                     </p>
                   </div>
                 </div>

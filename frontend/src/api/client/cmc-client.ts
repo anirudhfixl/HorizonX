@@ -98,15 +98,43 @@ export class CoinMarketCapClient {
       ttlMs
     );
 
+    const provenance = resolveExternalMarketProvenance({
+      provider: 'CoinMarketCap',
+      isFromCache: cacheResult.isFromCache || Boolean(cacheResult.data.fromCache),
+      isStale: Boolean(cacheResult.data.isStale),
+      retrievedAt: cacheResult.cachedAt,
+      ttlMs,
+    });
+
+    // Preserve stale/cached metadata on Token records so no consumer sees market.isLive=true on stale data.
+    const rawData = cacheResult.data.data;
+    const normalizedData = Array.isArray(rawData)
+      ? (rawData.map((item: any) =>
+          item && typeof item === 'object' && item.market
+            ? {
+                ...item,
+                market: {
+                  ...item.market,
+                  isLive: provenance.status === 'LIVE' && !provenance.isStale && Boolean(item.market.isLive),
+                  isStale: provenance.isStale,
+                },
+              }
+            : item
+        ) as unknown as T)
+      : rawData && typeof rawData === 'object' && (rawData as any).market
+        ? ({
+            ...(rawData as any),
+            market: {
+              ...(rawData as any).market,
+              isLive: provenance.status === 'LIVE' && !provenance.isStale && Boolean((rawData as any).market.isLive),
+              isStale: provenance.isStale,
+            },
+          } as unknown as T)
+        : rawData;
+
     return {
-      data: cacheResult.data.data,
-      provenance: resolveExternalMarketProvenance({
-        provider: 'CoinMarketCap',
-        isFromCache: cacheResult.isFromCache || Boolean(cacheResult.data.fromCache),
-        isStale: Boolean(cacheResult.data.isStale),
-        retrievedAt: cacheResult.cachedAt,
-        ttlMs,
-      }),
+      data: normalizedData,
+      provenance,
     };
   }
 

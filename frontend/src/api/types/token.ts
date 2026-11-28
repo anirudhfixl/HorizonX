@@ -5,7 +5,7 @@ export interface TokenMarketData {
   price?: number;
   priceChange24h?: number;
   volume24h?: number;
-  liquidity?: number;
+  liquidity?: number | null;
   marketCap?: number;
   circulatingSupply?: number;
   source?: string;
